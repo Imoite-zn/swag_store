@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const appName = 'Swag Organics';
+const appName = 'Mezens';
 
 abstract final class AppColors {
   static const leaf = Color(0xFF0B5D3B);

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/market_search.dart';
 import 'package:shoe_app/models/cart.dart';
+import 'package:shoe_app/models/marketplace.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/pages/browse_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
@@ -39,6 +41,7 @@ class MarketScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    final market = context.watch<Marketplace>();
     final selected = _destinations.indexWhere((d) => d.route == route);
     return Scaffold(
       drawer: const _MarketDrawer(),
@@ -65,8 +68,45 @@ class MarketScaffold extends StatelessWidget {
       body: Column(
         children: [
           _Header(wide: wide, route: route),
-          Expanded(child: CustomScrollView(slivers: slivers)),
+          Expanded(
+            child: CustomScrollView(
+              slivers: market.loaded ? slivers : [_LoadState(market: market)],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Stands in for the page until the store has loaded.
+class _LoadState extends StatelessWidget {
+  const _LoadState({required this.market});
+
+  final Marketplace market;
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = market.loadProblem;
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: problem == null
+              ? const CircularProgressIndicator(
+                  semanticsLabel: 'Loading the store')
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(problem,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 16)),
+                    const SizedBox(height: 16),
+                    AsyncButton(onPressed: market.start, label: 'Try again'),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -385,6 +425,7 @@ class _MarketDrawer extends StatelessWidget {
             goTo(context, route);
           },
         );
+    final account = context.watch<Marketplace>().account;
     return Drawer(
       backgroundColor: Colors.white,
       child: SafeArea(
@@ -393,9 +434,11 @@ class _MarketDrawer extends StatelessWidget {
             for (final d in _destinations) link(d.icon, d.label, d.route),
             const Divider(),
             link(Icons.verified_outlined, 'Our organic standard', '/info'),
-            link(Icons.fact_check_outlined, 'Review desk', '/review'),
+            if (account?.isStaff ?? false)
+              link(Icons.fact_check_outlined, 'Review desk', '/review'),
             link(Icons.settings_outlined, 'Settings', '/settings'),
-            link(Icons.logout, 'Log out', '/logout'),
+            link(Icons.person_outline,
+                account == null ? 'Sign in' : 'Your account', '/account'),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shoe_app/models/money.dart';
 
 /// Every category the marketplace accepts. There is deliberately no "other":
 /// a product that fits none of these does not belong on an organic store.
@@ -60,11 +61,13 @@ class Product {
   const Product({
     required this.id,
     required this.vendorId,
+    required this.vendorName,
     required this.name,
     required this.description,
     required this.ingredients,
     required this.category,
     required this.price,
+    required this.currency,
     required this.unit,
     required this.art,
     required this.color,
@@ -76,14 +79,18 @@ class Product {
 
   final String id;
   final String vendorId;
+  final String vendorName;
   final String name;
   final String description;
   final String ingredients;
   final Category category;
-  final double price;
+
+  /// In the smallest unit of [currency], such as cents.
+  final int price;
+  final Currency currency;
 
   /// Price before a deal. Null when the product is not on offer.
-  final double? oldPrice;
+  final int? oldPrice;
   final String unit;
   final ProductArt art;
   final Color color;
@@ -97,22 +104,34 @@ class Product {
   int get discountPercent =>
       onDeal ? ((1 - price / oldPrice!) * 100).round() : 0;
 
-  Product withStatus(ReviewStatus status) => Product(
-        id: id,
-        vendorId: vendorId,
-        name: name,
-        description: description,
-        ingredients: ingredients,
-        category: category,
-        price: price,
-        oldPrice: oldPrice,
-        unit: unit,
-        art: art,
-        color: color,
-        diets: diets,
-        sponsored: sponsored,
-        status: status,
+  factory Product.fromJson(Map<String, dynamic> json) => Product(
+        id: json['id'] as String,
+        vendorId: json['shopId'] as String,
+        vendorName: json['shopName'] as String,
+        name: json['name'] as String,
+        description: json['description'] as String,
+        ingredients: json['ingredients'] as String,
+        category: Category.values.byName(json['category'] as String),
+        price: json['priceMinor'] as int,
+        oldPrice: json['oldPriceMinor'] as int?,
+        currency: Currency.fromCode(json['currency'] as String),
+        unit: json['unit'] as String,
+        art: ProductArt.values.byName(json['art'] as String),
+        color: colorFromHex(json['color'] as String),
+        diets: {
+          for (final d in json['diets'] as List)
+            Diet.values.byName(d as String),
+        },
+        sponsored: json['sponsored'] as bool,
+        status: ReviewStatus.values.byName(json['status'] as String),
       );
 }
 
-String money(double value) => '\$${value.toStringAsFixed(2)}';
+Color colorFromHex(String hex) =>
+    Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+
+String colorToHex(Color color) => '#${[
+      color.r,
+      color.g,
+      color.b
+    ].map((c) => (c * 255).round().toRadixString(16).padLeft(2, '0')).join()}';

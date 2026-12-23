@@ -67,13 +67,17 @@ class CartPage extends StatelessWidget {
           const SizedBox(height: 10),
           row('Items', '${cart.itemCount}'),
           row('Shops', '${groups.length}'),
-          if (cart.savings > 0) row('You save', money(cart.savings)),
+          for (final MapEntry(key: c, value: v) in cart.savings.entries)
+            row('You save', c.format(v)),
           if (cart.deliveryArea.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('Deliver to ${cart.deliveryArea}. ${cart.deliveryWindow}.'),
           ],
           const Divider(height: 24),
-          row('Subtotal', money(cart.subtotal), strong: true),
+          for (final MapEntry(key: c, value: v) in cart.subtotals.entries)
+            row('Subtotal', c.format(v), strong: true),
+          if (cart.subtotals.length > 1)
+            const Text('Your shops charge in different currencies.'),
           const SizedBox(height: 10),
           const Text('Checkout is not available yet.',
               style: TextStyle(color: AppColors.muted)),

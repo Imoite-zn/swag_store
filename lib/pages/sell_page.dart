@@ -1,34 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
+import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/components/product_art.dart';
 import 'package:shoe_app/components/product_card.dart';
+import 'package:shoe_app/components/sign_in_form.dart';
 import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/models/vendor.dart';
 import 'package:shoe_app/pages/add_product_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
 import 'package:shoe_app/pages/vendor_page.dart';
-import 'package:shoe_app/services/organic_policy.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
-/// Vendor area: the application form, then the shop's dashboard.
-class SellPage extends StatelessWidget {
+/// Vendor area: sign-in, the application form, then the shop's dashboard.
+class SellPage extends StatefulWidget {
   const SellPage({super.key});
 
   @override
+  State<SellPage> createState() => _SellPageState();
+}
+
+class _SellPageState extends State<SellPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Picks up review decisions made since the app last checked.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final market = context.read<Marketplace>();
+      if (market.loaded) market.refresh();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final vendor = context.watch<Marketplace>().myVendor;
-    final apply = vendor == null || vendor.status == ReviewStatus.rejected;
+    final market = context.watch<Marketplace>();
+    final vendor = market.myVendor;
+    final Widget content;
+    if (market.account == null) {
+      content = const SignInForm(
+          title: 'Sell on $appName',
+          reason: 'You need an account to open a shop or manage one.');
+    } else if (vendor == null || vendor.canApplyAgain) {
+      content = _ShopForm(previous: vendor);
+    } else {
+      content = _Dashboard(vendor: vendor);
+    }
     return MarketScaffold(
       route: '/sell',
-      slivers: [
-        PageSliver.box(
-          bottom: 40,
-          child:
-              apply ? _ShopForm(previous: vendor) : _Dashboard(vendor: vendor),
-        ),
-      ],
+      slivers: [PageSliver.box(bottom: 40, child: content)],
     );
   }
 }
@@ -51,11 +73,14 @@ class _ShopFormState extends State<_ShopForm> {
   late final _name = TextEditingController(text: widget.previous?.name);
   late final _tagline = TextEditingController(text: widget.previous?.tagline);
   late final _location = TextEditingController(text: widget.previous?.location);
-  late final _email = TextEditingController(text: widget.previous?.email);
+  late final _email = TextEditingController(
+      text:
+          widget.previous?.email ?? context.read<Marketplace>().account?.email);
   late final _number =
       TextEditingController(text: widget.previous?.certificate.number);
   late String? _body = widget.previous?.certificate.body;
   late DateTime? _expires = widget.previous?.certificate.expires;
+  late Currency _currency = widget.previous?.currency ?? Currency.standard;
   bool _organicOnly = false;
   String? _problem;
 
@@ -81,7 +106,7 @@ class _ShopFormState extends State<_ShopForm> {
     if (picked != null && mounted) setState(() => _expires = picked);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final valid = _form.currentState!.validate();
     String? problem;
     if (!valid) {
@@ -91,11 +116,12 @@ class _ShopFormState extends State<_ShopForm> {
     } else if (!_organicOnly) {
       problem = 'Confirm that you will sell only organic products.';
     } else {
-      problem = context.read<Marketplace>().openShop(
+      problem = await context.read<Marketplace>().openShop(
             name: _name.text,
             tagline: _tagline.text,
             location: _location.text,
             email: _email.text,
+            currency: _currency,
             certificate: OrganicCertificate(
                 body: _body!, number: _number.text.trim(), expires: _expires!),
           );
@@ -127,8 +153,11 @@ class _ShopFormState extends State<_ShopForm> {
           widget.previous == null
               ? 'Only organic products are sold here, so we check your '
                   'certificate before your shop opens.'
-              : 'Your last application was not approved. Check your '
-                  'certificate details and apply again.',
+              : widget.previous!.status == ReviewStatus.rejected
+                  ? 'Your last application was not approved. Check your '
+                      'certificate details and apply again.'
+                  : 'Your certificate has expired, so your shop is hidden. '
+                      'Send us the new one to reopen it.',
           style: const TextStyle(fontSize: 16, height: 1.4),
         ),
         const SizedBox(height: 24),
@@ -143,7 +172,12 @@ class _ShopFormState extends State<_ShopForm> {
                 RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '')
                     ? null
                     : 'Enter an email address like name@example.com'),
-        const SizedBox(height: 10),
+        CurrencyField(
+          value: _currency,
+          label: 'Currency for your prices',
+          onChanged: (c) => setState(() => _currency = c),
+        ),
+        const SizedBox(height: 24),
         Text('Your organic certificate', style: text.titleLarge),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
@@ -151,7 +185,7 @@ class _ShopFormState extends State<_ShopForm> {
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Certified by'),
           items: [
-            for (final b in OrganicPolicy.certifyingBodies)
+            for (final b in OrganicCertificate.bodies)
               DropdownMenuItem(value: b, child: Text(b)),
           ],
           validator: requiredText,
@@ -164,7 +198,7 @@ class _ShopFormState extends State<_ShopForm> {
           icon: const Icon(Icons.event_outlined),
           label: Text(_expires == null
               ? 'Choose expiry date'
-              : 'Expires ${MaterialLocalizations.of(context).formatMediumDate(_expires!)}'),
+              : 'Expires ${MaterialLocalizations.of(context).formatShortDate(_expires!)}'),
         ),
         const SizedBox(height: 14),
         CheckboxListTile(
@@ -176,30 +210,10 @@ class _ShopFormState extends State<_ShopForm> {
         ),
         if (_problem != null) ProblemText(_problem!),
         const SizedBox(height: 14),
-        FilledButton(
-            onPressed: _submit, child: const Text('Send for approval')),
+        AsyncButton(onPressed: _submit, label: 'Send for approval'),
       ]),
     );
   }
-}
-
-class ProblemText extends StatelessWidget {
-  const ProblemText(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Text(message,
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.error)),
-        ),
-      );
 }
 
 class _Dashboard extends StatelessWidget {
@@ -210,19 +224,13 @@ class _Dashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final market = context.watch<Marketplace>();
-    final products = market.productsOf(vendor.id);
-    final open = market.liveVendors.any((v) => v.id == vendor.id);
+    final products = market.myProducts;
+    final open = vendor.isOpen;
     final text = Theme.of(context).textTheme;
-    final String status;
-    if (open) {
-      status = 'Your shop is open. New products are checked before they '
-          'go on sale.';
-    } else if (vendor.status == ReviewStatus.pending) {
-      status = 'We are checking your certificate. You can add products once '
-          'your shop is approved.';
-    } else {
-      status = 'Your certificate has expired, so your shop is hidden.';
-    }
+    final status = open
+        ? 'Your shop is open. New products are checked before they go on sale.'
+        : 'We are checking your certificate. You can add products once your '
+            'shop is approved.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -255,6 +263,16 @@ class _Dashboard extends StatelessWidget {
             ],
           ),
         const SizedBox(height: 28),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: CurrencyField(
+            value: vendor.currency,
+            label: 'Currency for new products',
+            helper: 'Products you have already listed keep their currency.',
+            onChanged: (c) => _show(context, market.setCurrency(c)),
+          ),
+        ),
+        const SizedBox(height: 28),
         Text('Products', style: text.titleLarge),
         const SizedBox(height: 10),
         if (products.isEmpty)
@@ -273,7 +291,10 @@ class _Dashboard extends StatelessWidget {
                     subtitle: Wrap(
                       spacing: 10,
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [Text(money(p.price)), StatusTag(p.status)],
+                      children: [
+                        Text(p.currency.format(p.price)),
+                        StatusTag(p.status)
+                      ],
                     ),
                     trailing: IconButton(
                       tooltip: 'Remove ${p.name}',
@@ -305,7 +326,18 @@ class _Dashboard extends StatelessWidget {
         ],
       ),
     );
-    if (remove == true) market.removeMyProduct(product);
+    if (remove == true && context.mounted) {
+      await _show(context, market.removeMyProduct(product));
+    }
+  }
+
+  /// Reports a problem with a change made straight from the dashboard.
+  static Future<void> _show(BuildContext context, Future<String?> work) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final problem = await work;
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+    }
   }
 }
 
@@ -322,5 +354,35 @@ class StatusTag extends StatelessWidget {
           ReviewStatus.approved => AppColors.sprout,
           ReviewStatus.rejected => const Color(0xFFFFD6CC),
         },
+      );
+}
+
+class CurrencyField extends StatelessWidget {
+  const CurrencyField(
+      {super.key,
+      required this.value,
+      required this.label,
+      required this.onChanged,
+      this.helper});
+
+  final Currency value;
+  final String label;
+  final String? helper;
+  final ValueChanged<Currency> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<Currency>(
+        value: value,
+        isExpanded: true,
+        decoration: InputDecoration(
+            labelText: label, helperText: helper, helperMaxLines: 2),
+        items: [
+          for (final c in Currency.values)
+            DropdownMenuItem(
+                value: c,
+                child: Text('${c.code}, ${c.label}',
+                    overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (c) => onChanged(c!),
       );
 }

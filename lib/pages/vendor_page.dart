@@ -52,7 +52,7 @@ class VendorPage extends StatelessWidget {
                       const SizedBox(height: 8),
                       CertificateLine(vendor: vendor),
                       Text('Certificate ${c.number}, valid until '
-                          '${MaterialLocalizations.of(context).formatMediumDate(c.expires)}'),
+                          '${MaterialLocalizations.of(context).formatShortDate(c.expires)}'),
                     ],
                   ),
                 ),

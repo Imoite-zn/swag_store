@@ -18,8 +18,6 @@ class AdBanner {
     required this.art,
     this.vendorId,
     this.category,
-    this.startsAt,
-    this.endsAt,
   }) : assert(vendorId != null || category != null);
 
   final String id;
@@ -32,10 +30,26 @@ class AdBanner {
   final List<(ProductArt, Color)> art;
   final String? vendorId;
   final Category? category;
-  final DateTime? startsAt;
-  final DateTime? endsAt;
 
-  bool isRunning(DateTime now) =>
-      (startsAt == null || !now.isBefore(startsAt!)) &&
-      (endsAt == null || now.isBefore(endsAt!));
+  factory AdBanner.fromJson(Map<String, dynamic> json) => AdBanner(
+        id: json['id'] as String,
+        placement: AdPlacement.values.byName(json['placement'] as String),
+        advertiser: json['advertiser'] as String,
+        headline: json['headline'] as String,
+        body: json['body'] as String,
+        cta: json['cta'] as String,
+        background: colorFromHex(json['background'] as String),
+        art: [
+          for (final a in (json['art'] as List).cast<Map<String, dynamic>>())
+            (
+              ProductArt.values.byName(a['kind'] as String),
+              colorFromHex(a['color'] as String)
+            ),
+        ],
+        vendorId: json['shopId'] as String?,
+        category: switch (json['category']) {
+          final String name => Category.values.byName(name),
+          _ => null,
+        },
+      );
 }

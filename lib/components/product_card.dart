@@ -1,19 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/product_art.dart';
 import 'package:shoe_app/models/cart.dart';
-import 'package:shoe_app/models/marketplace.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/pages/product_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
 const productCardWidth = 206.0;
 
-/// Tall enough for the card's text at the reader's chosen text size. With large
-/// text the price wraps to two lines and outgrows the 40 px button beside it.
+/// Tall enough for the card's text at the reader's chosen text size. The price
+/// row is at least as tall as its 40 px button.
 double productCardHeight(BuildContext context) {
   final scaler = MediaQuery.textScalerOf(context);
-  final priceRow = scaler.scale(1) > 1.15 ? scaler.scale(50) : 40.0;
+  final priceRow = math.max(40.0, scaler.scale(38));
   return 168 + scaler.scale(84) + priceRow;
 }
 
@@ -24,7 +25,6 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vendor = context.read<Marketplace>().vendorById(product.vendorId);
     const small = TextStyle(fontSize: 13, color: AppColors.muted);
     return Material(
       color: Colors.white,
@@ -82,14 +82,15 @@ class ProductCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: small),
-                    Text(vendor?.name ?? '',
+                    Text(product.vendorName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: small),
                     const Spacer(),
                     Row(
                       children: [
-                        Expanded(child: PriceText(product: product)),
+                        Expanded(
+                            child: PriceText(product: product, stacked: true)),
                         QuantityButton(product: product),
                       ],
                     ),
@@ -105,38 +106,55 @@ class ProductCard extends StatelessWidget {
 }
 
 class PriceText extends StatelessWidget {
-  const PriceText({super.key, required this.product, this.size = 18});
+  const PriceText(
+      {super.key, required this.product, this.size = 18, this.stacked = false});
 
   final Product product;
   final double size;
 
+  /// Puts the old price underneath and shrinks to fit, for tight spaces.
+  final bool stacked;
+
   @override
-  Widget build(BuildContext context) => Text.rich(
-        TextSpan(children: [
-          TextSpan(
-            text: money(product.price),
+  Widget build(BuildContext context) {
+    final currency = product.currency;
+    final price = Text(
+      currency.format(product.price),
+      style: TextStyle(
+        fontSize: size,
+        height: 1.2,
+        fontWeight: FontWeight.w800,
+        color: product.onDeal ? AppColors.citrus : AppColors.ink,
+      ),
+    );
+    final old = product.onDeal
+        ? Text(
+            currency.amount(product.oldPrice!),
+            semanticsLabel: 'was ${currency.format(product.oldPrice!)}',
             style: TextStyle(
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-              color: product.onDeal ? AppColors.citrus : AppColors.ink,
+              fontSize: size * 0.72,
+              height: 1.2,
+              color: AppColors.muted,
+              decoration: TextDecoration.lineThrough,
             ),
-          ),
-          if (product.onDeal) ...[
-            const TextSpan(text: '  '),
-            TextSpan(
-              text: money(product.oldPrice!),
-              style: TextStyle(
-                fontSize: size * 0.72,
-                color: AppColors.muted,
-                decoration: TextDecoration.lineThrough,
-              ),
-            ),
-          ],
-        ]),
-        semanticsLabel: product.onDeal
-            ? '${money(product.price)}, was ${money(product.oldPrice!)}'
-            : money(product.price),
+          )
+        : null;
+    if (stacked) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [price, if (old != null) old],
+        ),
       );
+    }
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [price, if (old != null) old],
+    );
+  }
 }
 
 /// A plus button that turns into a stepper once the item is in the basket.

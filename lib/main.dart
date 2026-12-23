@@ -6,7 +6,7 @@ import 'package:shoe_app/pages/browse_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
 import 'package:shoe_app/pages/home_page.dart';
 import 'package:shoe_app/pages/info_page.dart';
-import 'package:shoe_app/pages/logout_page.dart';
+import 'package:shoe_app/pages/account_page.dart';
 import 'package:shoe_app/pages/review_page.dart';
 import 'package:shoe_app/pages/sell_page.dart';
 import 'package:shoe_app/pages/settings_page.dart';
@@ -27,7 +27,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => marketplace ?? Marketplace()),
+        ChangeNotifierProvider(
+            create: (_) => (marketplace ?? Marketplace())..start()),
         ChangeNotifierProvider(
             create: (context) => Cart(context.read<Marketplace>())),
       ],
@@ -44,7 +45,7 @@ class MyApp extends StatelessWidget {
           '/review': (context) => const ReviewPage(),
           '/info': (context) => const InfoPage(),
           '/settings': (context) => const SettingsPage(),
-          '/logout': (context) => const LogoutPage(),
+          '/account': (context) => const AccountPage(),
         },
       ),
     );

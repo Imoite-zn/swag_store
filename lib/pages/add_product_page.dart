@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
+import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/components/product_art.dart';
 import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/pages/sell_page.dart';
-import 'package:shoe_app/services/organic_policy.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
 class AddProductPage extends StatefulWidget {
@@ -39,6 +41,8 @@ class _AddProductPageState extends State<AddProductPage> {
   ProductArt _art = ProductArt.jar;
   Color _color = _colors.values.first;
   final Set<Diet> _diets = {};
+  late Currency _currency =
+      context.read<Marketplace>().myVendor?.currency ?? Currency.standard;
   String? _problem;
 
   @override
@@ -49,30 +53,29 @@ class _AddProductPageState extends State<AddProductPage> {
     super.dispose();
   }
 
-  double? get _priceValue =>
-      double.tryParse(_price.text.trim().replaceAll(',', '.'));
-
-  void _submit() {
+  Future<void> _submit() async {
     if (!_form.currentState!.validate()) {
       setState(() => _problem = 'Fix the fields marked above.');
       return;
     }
-    final problem = context.read<Marketplace>().submitProduct(
+    final messenger = ScaffoldMessenger.of(context);
+    final problem = await context.read<Marketplace>().submitProduct(
       name: _name.text,
       description: _description.text,
       ingredients: _ingredients.text,
       category: _category!,
-      price: _priceValue!,
+      price: _currency.parse(_price.text)!,
+      currency: _currency,
       unit: _unit.text,
       art: _art,
       color: _color,
       diets: {..._diets},
     );
+    if (!mounted) return;
     if (problem != null) {
       setState(() => _problem = problem);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger
         .showSnackBar(const SnackBar(content: Text('Product sent for review')));
@@ -121,20 +124,21 @@ class _AddProductPageState extends State<AddProductPage> {
               ),
               const SizedBox(height: 14),
               field(_unit, 'Size or weight', helper: 'For example, 340 g jar'),
-              field(_price, 'Price in dollars',
+              CurrencyField(
+                value: _currency,
+                label: 'Currency',
+                onChanged: (c) => setState(() => _currency = c),
+              ),
+              const SizedBox(height: 14),
+              field(_price, 'Price in ${_currency.code}',
                   keyboard:
                       const TextInputType.numberWithOptions(decimal: true),
-                  validator: (_) {
-                final price = _priceValue;
-                return price == null || !price.isFinite || price <= 0
-                    ? 'Enter a price above zero'
-                    : null;
-              }),
+                  validator: (v) => _currency.parse(v ?? '') == null
+                      ? 'Enter a price above zero, like 1,250'
+                      : null),
               field(_description, 'Description', lines: 3),
               field(_ingredients, 'Full ingredient list',
-                  lines: 3,
-                  helper: 'Synthetic additives are not accepted.',
-                  validator: (v) => OrganicPolicy.ingredientsProblem(v ?? '')),
+                  lines: 3, helper: 'Synthetic additives are not accepted.'),
               Text('Suitable for', style: text.titleMedium),
               const SizedBox(height: 8),
               Wrap(
@@ -198,8 +202,7 @@ class _AddProductPageState extends State<AddProductPage> {
               ),
               if (_problem != null) ProblemText(_problem!),
               const SizedBox(height: 22),
-              FilledButton(
-                  onPressed: _submit, child: const Text('Send for review')),
+              AsyncButton(onPressed: _submit, label: 'Send for review'),
             ]),
           ),
         ),

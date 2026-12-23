@@ -15,6 +15,15 @@ enum _Sort {
   final String label;
 }
 
+/// Prices in different currencies can't be compared, so each currency is sorted
+/// on its own, Kenyan shillings first.
+int _byPrice(Product a, Product b, {bool down = false}) {
+  if (a.currency != b.currency) {
+    return a.currency.index.compareTo(b.currency.index);
+  }
+  return down ? b.price.compareTo(a.price) : a.price.compareTo(b.price);
+}
+
 class BrowsePage extends StatefulWidget {
   const BrowsePage({super.key, this.category, this.dealsOnly = false});
 
@@ -51,9 +60,9 @@ class _BrowsePageState extends State<BrowsePage> {
       case _Sort.featured:
         break;
       case _Sort.priceLow:
-        products.sort((a, b) => a.price.compareTo(b.price));
+        products.sort(_byPrice);
       case _Sort.priceHigh:
-        products.sort((a, b) => b.price.compareTo(a.price));
+        products.sort((a, b) => _byPrice(a, b, down: true));
       case _Sort.discount:
         products.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/models/vendor.dart';
 
@@ -54,13 +55,23 @@ class Cart extends ChangeNotifier {
 
   int get itemCount => _products.fold(0, (sum, p) => sum + quantityOf(p));
 
-  double get subtotal =>
-      _products.fold(0, (sum, p) => sum + p.price * quantityOf(p));
+  /// Totals per currency. Shops can price in different currencies, and amounts
+  /// in different currencies can't be added together.
+  Map<Currency, int> get subtotals => _totals((p) => p.price);
 
-  double get savings => _products.fold(
-      0,
-      (sum, p) =>
-          sum + (p.onDeal ? (p.oldPrice! - p.price) * quantityOf(p) : 0));
+  Map<Currency, int> get savings =>
+      _totals((p) => p.onDeal ? p.oldPrice! - p.price : 0);
+
+  Map<Currency, int> _totals(int Function(Product) each) {
+    final totals = <Currency, int>{};
+    for (final p in _products) {
+      final amount = each(p) * quantityOf(p);
+      if (amount > 0) {
+        totals.update(p.currency, (t) => t + amount, ifAbsent: () => amount);
+      }
+    }
+    return totals;
+  }
 
   @override
   void dispose() {

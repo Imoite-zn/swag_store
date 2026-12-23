@@ -69,8 +69,8 @@ class MarketSearch extends SearchDelegate<void> {
             leading: SizedBox(
                 width: 40, child: ProductArtView(art: p.art, color: p.color)),
             title: Text(p.name),
-            subtitle: Text(market.vendorById(p.vendorId)!.name),
-            trailing: Text(money(p.price),
+            subtitle: Text(p.vendorName),
+            trailing: Text(p.currency.format(p.price),
                 style: Theme.of(context).textTheme.titleMedium),
             onTap: () => ProductPage.open(context, p),
           ),
