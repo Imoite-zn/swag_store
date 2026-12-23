@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shoe_app/models/ad_banner.dart';
+import 'package:shoe_app/models/business.dart';
 import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/models/vendor.dart';
@@ -22,6 +24,7 @@ class Marketplace extends ChangeNotifier {
   Marketplace({MarketApi? api}) : _api = api ?? MarketApi();
 
   static const _tokenKey = 'session';
+  static const _ordersKey = 'orders';
 
   final MarketApi _api;
   bool _disposed = false;
@@ -35,14 +38,36 @@ class Marketplace extends ChangeNotifier {
   List<Vendor> liveVendors = const [];
   List<Product> liveProducts = const [];
   List<AdBanner> _ads = const [];
+  final int _adSeed = Random().nextInt(1 << 30);
+
+  List<Plan> plans = const [];
+
+  /// KES cents a week.
+  Map<AdPlacement, int> adPrices = const {};
+
+  /// Ways to pay Mezens itself, for stall plans and ads.
+  List<PaymentMethod> ownPayments = const [];
 
   Account? account;
   Vendor? myVendor;
   List<Product> myProducts = const [];
+  List<AdBanner> myAds = const [];
+  List<PaymentAccount> myPaymentAccounts = const [];
+
+  /// What each plan the shop can move to now would cost, by plan id.
+  Map<String, int> planPrices = const {};
+
+  /// Included banner weeks that are still unused.
+  int bannerWeeks = 0;
 
   /// Null until staff open the review desk.
   List<Vendor>? pendingVendors;
   List<Product> pendingProducts = const [];
+  List<AdBanner> pendingAds = const [];
+
+  /// Approved, but not paid for.
+  List<Vendor> unpaidVendors = const [];
+  List<AdBanner> unpaidAds = const [];
 
   // ---- Loading ----
 
@@ -74,7 +99,15 @@ class Marketplace extends ChangeNotifier {
     final json = await _api.send('GET', '/v1/catalog');
     liveVendors = _list(json['shops'], Vendor.fromJson);
     liveProducts = _list(json['products'], Product.fromJson);
-    _ads = _list(json['ads'], AdBanner.fromJson);
+    // Some spots show fewer ads than are booked, so each visit gets its own
+    // order and every advertiser gets a fair share.
+    _ads = _list(json['ads'], AdBanner.fromJson)..shuffle(Random(_adSeed));
+    plans = _list(json['plans'], Plan.fromJson);
+    final prices = json['adPrices'] as Map<String, dynamic>;
+    adPrices = {
+      for (final p in AdPlacement.values) p: prices[p.name] as int,
+    };
+    ownPayments = PaymentMethod.listFrom(json['payments']);
     loaded = true;
   }
 
@@ -95,6 +128,10 @@ class Marketplace extends ChangeNotifier {
     final shop = json['shop'] as Map<String, dynamic>?;
     myVendor = shop == null ? null : Vendor.fromJson(shop);
     myProducts = _list(json['products'], Product.fromJson);
+    myAds = _list(json['ads'], AdBanner.fromJson);
+    myPaymentAccounts = _list(json['accounts'], PaymentAccount.fromJson);
+    planPrices = (json['planPrices'] as Map<String, dynamic>).cast();
+    bannerWeeks = json['bannerWeeks'] as int;
   }
 
   static List<T> _list<T>(
@@ -156,6 +193,88 @@ class Marketplace extends ChangeNotifier {
     return liveVendors.where((v) => v.name.toLowerCase().contains(q)).toList();
   }
 
+  // ---- Orders ----
+
+  /// Places an order with one shop. Returns it unpaid, or throws an
+  /// [ApiException] with the problem.
+  Future<Order> placeOrder({
+    required Vendor vendor,
+    required Map<Product, int> items,
+    required DeliveryOption delivery,
+    required String name,
+    required String phone,
+    required String email,
+    required String address,
+    required String note,
+    required int total,
+  }) async {
+    final Order order;
+    try {
+      order = Order.fromJson(await _api.send('POST', '/v1/orders', {
+        'shopId': vendor.id,
+        'items': [
+          for (final MapEntry(key: p, value: n) in items.entries)
+            {'productId': p.id, 'quantity': n},
+        ],
+        'deliveryId': delivery.id,
+        'name': name,
+        'phone': phone,
+        'email': email,
+        'address': address,
+        'note': note,
+        'totalMinor': total,
+      }));
+    } on ApiException catch (e) {
+      // A price or product changed, so show the current ones.
+      if (e.status == 409 || e.status == 422) await refresh();
+      rethrow;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final ids = prefs.getStringList(_ordersKey) ?? [];
+    await prefs.setStringList(_ordersKey, [order.id, ...ids.take(49)]);
+    return order;
+  }
+
+  Future<Order> order(String id) async =>
+      Order.fromJson(await _api.send('GET', '/v1/orders/$id'));
+
+  /// Orders placed on this device, newest first.
+  Future<List<Order>> myOrders() async {
+    final ids =
+        (await SharedPreferences.getInstance()).getStringList(_ordersKey) ?? [];
+    final found = await Future.wait(ids.map((id) async {
+      try {
+        return await order(id);
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow;
+        return null;
+      }
+    }));
+    return found.nonNulls.toList();
+  }
+
+  // ---- Payments ----
+
+  Future<Payment> payForOrder(String id, PaymentMethod method, String phone) =>
+      _pay('/v1/orders/$id/pay', method, phone);
+
+  Future<Payment> payForPlan(Plan plan, PaymentMethod method, String phone) =>
+      _pay('/v1/shop/plan', method, phone, plan.id);
+
+  Future<Payment> payForAd(AdBanner ad, PaymentMethod method, String phone) =>
+      _pay('/v1/ads/bookings/${ad.id}/pay', method, phone);
+
+  Future<Payment> _pay(String path, PaymentMethod method, String phone,
+          [String? plan]) async =>
+      Payment.fromJson(await _api.send('POST', path, {
+        'method': method.name,
+        'phone': phone,
+        if (plan != null) 'plan': plan,
+      }));
+
+  Future<Payment> payment(String id) async =>
+      Payment.fromJson(await _api.send('GET', '/v1/payments/$id'));
+
   // ---- Accounts ----
 
   Future<String?> signIn(String email, String password) =>
@@ -198,8 +317,15 @@ class Marketplace extends ChangeNotifier {
     account = null;
     myVendor = null;
     myProducts = const [];
+    myAds = const [];
+    myPaymentAccounts = const [];
+    planPrices = const {};
+    bannerWeeks = 0;
     pendingVendors = null;
     pendingProducts = const [];
+    pendingAds = const [];
+    unpaidVendors = const [];
+    unpaidAds = const [];
     await (await SharedPreferences.getInstance()).remove(_tokenKey);
   }
 
@@ -256,6 +382,56 @@ class Marketplace extends ChangeNotifier {
   Future<String?> removeMyProduct(Product product) =>
       _change('DELETE', '/v1/shop/products/${product.id}');
 
+  Future<String?> promote(Product product, bool on) =>
+      _change('PATCH', '/v1/shop/products/${product.id}', {'sponsored': on});
+
+  Future<String?> setDelivery(List<DeliveryOption> options) =>
+      _change('PUT', '/v1/shop/delivery', {
+        'options': [for (final o in options) o.toJson()],
+      });
+
+  /// Saves the shop's own keys for a way to get paid, and switches it on.
+  Future<String?> setPaymentKeys(
+          PaymentMethod method, Map<String, String> keys) =>
+      _change('PUT', '/v1/shop/payments/${method.name}', keys);
+
+  Future<String?> switchPayments(PaymentMethod method, bool on) =>
+      _change('PATCH', '/v1/shop/payments/${method.name}', {'enabled': on});
+
+  Future<String?> removePaymentKeys(PaymentMethod method) =>
+      _change('DELETE', '/v1/shop/payments/${method.name}');
+
+  /// The shop's paid orders, newest first.
+  Future<List<Order>> shopOrders() async => _list(
+      (await _api.send('GET', '/v1/shop/orders'))['orders'], Order.fromJson);
+
+  Future<String?> moveOrder(Order order, OrderStatus status) =>
+      _change('POST', '/v1/shop/orders/${order.id}', {'status': status.name});
+
+  // ---- Advertising ----
+
+  /// Books a banner for [ad]'s shop or website, starting on [startsOn].
+  Future<String?> bookAd(AdBanner ad, DateTime startsOn) =>
+      _change('POST', '/v1/ads/bookings', {
+        'placement': ad.placement.name,
+        'advertiser': ad.advertiser,
+        'headline': ad.headline,
+        'body': ad.body,
+        'cta': ad.cta,
+        'background': colorToHex(ad.background),
+        'art': [
+          for (final (kind, color) in ad.art)
+            {'kind': kind.name, 'color': colorToHex(color)},
+        ],
+        'shopId': ad.vendorId,
+        'url': ad.website?.toString(),
+        'weeks': ad.weeks,
+        'startsOn': dayToJson(startsOn),
+      });
+
+  Future<String?> cancelAd(AdBanner ad) =>
+      _change('DELETE', '/v1/ads/bookings/${ad.id}');
+
   // ---- Reviewing ----
 
   Future<String?> loadReviews() async {
@@ -263,6 +439,9 @@ class Marketplace extends ChangeNotifier {
       final json = await _api.send('GET', '/v1/review');
       pendingVendors = _list(json['shops'], Vendor.fromJson);
       pendingProducts = _list(json['products'], Product.fromJson);
+      pendingAds = _list(json['ads'], AdBanner.fromJson);
+      unpaidVendors = _list(json['unpaidShops'], Vendor.fromJson);
+      unpaidAds = _list(json['unpaidAds'], AdBanner.fromJson);
     } on ApiException catch (e) {
       return e.message;
     }
@@ -275,6 +454,34 @@ class Marketplace extends ChangeNotifier {
 
   Future<String?> reviewProduct(String id, {required bool approve}) =>
       _review('products/$id', approve);
+
+  Future<String?> reviewAd(String id, {required bool approve}) =>
+      _review('ads/$id', approve);
+
+  /// Records money that reached Mezens another way, such as by bank transfer.
+  Future<String?> recordPayment(
+      {Vendor? vendor,
+      Plan? plan,
+      AdBanner? ad,
+      required String reference}) async {
+    final problem = await _change('POST', '/v1/review/payments', {
+      if (vendor != null) 'shopId': vendor.id,
+      if (plan != null) 'plan': plan.id,
+      if (ad != null) 'adId': ad.id,
+      'reference': reference,
+    });
+    return problem ?? await loadReviews();
+  }
+
+  Future<Income> income() async =>
+      Income.fromJson(await _api.send('GET', '/v1/income'));
+
+  /// Every ad, including ones that have ended or are waiting.
+  Future<List<AdBanner>> allAds() async =>
+      _list((await _api.send('GET', '/v1/ads'))['ads'], AdBanner.fromJson);
+
+  Future<String?> removeAd(AdBanner ad) =>
+      _change('DELETE', '/v1/ads/${ad.id}');
 
   Future<String?> _review(String item, bool approve) async {
     final problem =

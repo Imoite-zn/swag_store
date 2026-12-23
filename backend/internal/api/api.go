@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/imoite-zn/swag_store/backend/internal/market"
+	"github.com/imoite-zn/swag_store/backend/internal/pay"
 	"github.com/imoite-zn/swag_store/backend/internal/store"
 )
 
@@ -33,12 +34,23 @@ type Options struct {
 	// TrustProxy reads the caller's address from X-Forwarded-For. Turn it on
 	// only behind a proxy that sets that header.
 	TrustProxy bool
+
+	// Payments takes money. Without it, checkout is switched off.
+	Payments *pay.Client
+	// Vault encrypts vendors' payment keys. Needed whenever Payments is set.
+	Vault *pay.Vault
+	// MPesa and Pesapal are Mezens's own keys, for stall plans and ads. Either
+	// can be nil.
+	MPesa   *pay.MPesaKeys
+	Pesapal *pay.PesapalKeys
 }
 
-type server struct {
+type Server struct {
+	http.Handler
 	store   *store.Store
 	opts    Options
 	limiter *limiter
+	ownIPN  ownIPN
 }
 
 type handler func(w http.ResponseWriter, r *http.Request) error
@@ -58,11 +70,12 @@ var (
 	errMissing  = statusError{http.StatusNotFound, "That no longer exists."}
 	errReviewed = statusError{http.StatusConflict, "This is no longer waiting for review."}
 	errTooMany  = statusError{http.StatusTooManyRequests, "Too many attempts. Wait 15 minutes and try again."}
+	errNotFound = statusError{http.StatusNotFound, "That could not be found."}
 	errBadLogin = statusError{http.StatusUnauthorized, "That email and password do not match."}
 )
 
-func New(st *store.Store, opts Options) http.Handler {
-	s := &server{store: st, opts: opts, limiter: newLimiter(15 * time.Minute)}
+func New(st *store.Store, opts Options) *Server {
+	s := &Server{store: st, opts: opts, limiter: newLimiter(15 * time.Minute)}
 	mux := http.NewServeMux()
 	public := func(pattern string, h handler) { mux.HandleFunc(pattern, s.wrap(h)) }
 	user := func(pattern string, h userHandler) { public(pattern, s.signedIn(h)) }
@@ -81,7 +94,32 @@ func New(st *store.Store, opts Options) http.Handler {
 	user("POST /v1/shop/products", s.addProduct)
 	user("DELETE /v1/shop/products/{id}", s.removeProduct)
 
+	user("PATCH /v1/shop/products/{id}", s.promote)
+	user("PUT /v1/shop/delivery", s.setDelivery)
+	user("PUT /v1/shop/payments/{method}", s.setPaymentKeys)
+	user("PATCH /v1/shop/payments/{method}", s.switchPayments)
+	user("DELETE /v1/shop/payments/{method}", s.removePaymentKeys)
+	user("GET /v1/shop/orders", s.shopOrders)
+	user("POST /v1/shop/orders/{id}", s.moveOrder)
+	user("POST /v1/shop/plan", s.payForPlan)
+
+	user("POST /v1/ads/bookings", s.bookAd)
+	user("DELETE /v1/ads/bookings/{id}", s.cancelAd)
+	user("POST /v1/ads/bookings/{id}/pay", s.payForAd)
+
+	public("POST /v1/orders", s.placeOrder)
+	public("GET /v1/orders/{id}", s.order)
+	public("POST /v1/orders/{id}/pay", s.payForOrder)
+	public("GET /v1/payments/{id}", s.payment)
+	public("POST /v1/callbacks/mpesa/{secret}", s.mpesaCallback)
+	public("GET /v1/callbacks/pesapal", s.pesapalCallback)
+	public("POST /v1/callbacks/pesapal", s.pesapalCallback)
+	public("GET /v1/callbacks/pesapal/done", s.pesapalDone)
+
 	staff("GET /v1/review", s.pending)
+	staff("POST /v1/review/ads/{id}", s.review(st.ReviewAd))
+	staff("POST /v1/review/payments", s.recordPayment)
+	staff("GET /v1/income", s.income)
 	staff("POST /v1/review/shops/{id}", s.review(st.ReviewShop))
 	staff("POST /v1/review/products/{id}", s.review(st.ReviewProduct))
 	staff("GET /v1/ads", s.ads)
@@ -91,12 +129,13 @@ func New(st *store.Store, opts Options) http.Handler {
 	public("/", func(http.ResponseWriter, *http.Request) error {
 		return statusError{http.StatusNotFound, "There is nothing at this address."}
 	})
-	return s.cors(mux)
+	s.Handler = s.cors(mux)
+	return s
 }
 
 // ---- Plumbing ----
 
-func (s *server) cors(next http.Handler) http.Handler {
+func (s *Server) cors(next http.Handler) http.Handler {
 	any := slices.Contains(s.opts.AllowedOrigins, "*")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -124,7 +163,7 @@ func (s *server) cors(next http.Handler) http.Handler {
 
 // wrap turns a handler's error into a JSON reply. Unexpected errors are logged
 // and hidden from the caller.
-func (s *server) wrap(h handler) http.HandlerFunc {
+func (s *Server) wrap(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		err := h(w, r)
@@ -187,7 +226,7 @@ func token(r *http.Request) string {
 	return t
 }
 
-func (s *server) signedIn(h userHandler) handler {
+func (s *Server) signedIn(h userHandler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		t := token(r)
 		if t == "" {
@@ -204,7 +243,7 @@ func (s *server) signedIn(h userHandler) handler {
 	}
 }
 
-func (s *server) staffOnly(h userHandler) handler {
+func (s *Server) staffOnly(h userHandler) handler {
 	return s.signedIn(func(w http.ResponseWriter, r *http.Request, u store.User) error {
 		if !u.IsStaff {
 			return errStaff
@@ -213,7 +252,7 @@ func (s *server) staffOnly(h userHandler) handler {
 	})
 }
 
-func (s *server) callerIP(r *http.Request) string {
+func (s *Server) callerIP(r *http.Request) string {
 	if s.opts.TrustProxy {
 		// The last entry is the one our own proxy added; earlier ones can be
 		// made up by the caller.
@@ -231,17 +270,23 @@ func (s *server) callerIP(r *http.Request) string {
 
 // ---- Public ----
 
-func (s *server) health(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) health(w http.ResponseWriter, r *http.Request) error {
 	if err := s.store.Ping(r.Context()); err != nil {
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (s *server) catalog(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) catalog(w http.ResponseWriter, r *http.Request) error {
 	c, err := s.store.Catalog(r.Context())
 	if err != nil {
 		return err
+	}
+	c.Payments = s.ownMethods()
+	if s.opts.Payments == nil { // nobody can check out
+		for i := range c.Shops {
+			c.Shops[i].Payments = []string{}
+		}
 	}
 	return reply(w, http.StatusOK, c)
 }
@@ -257,7 +302,7 @@ type credentials struct {
 // takes as long to refuse as a wrong password.
 var decoyHash, _ = bcrypt.GenerateFromPassword([]byte("decoy"), bcrypt.DefaultCost)
 
-func (s *server) register(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	var c credentials
 	if err := read(r, &c); err != nil {
 		return err
@@ -289,7 +334,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) error {
 	return s.startSession(w, r, u, http.StatusCreated)
 }
 
-func (s *server) login(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	var c credentials
 	if err := read(r, &c); err != nil {
 		return err
@@ -314,7 +359,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) error {
 	return s.startSession(w, r, u, http.StatusOK)
 }
 
-func (s *server) startSession(w http.ResponseWriter, r *http.Request, u store.User, status int) error {
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, status int) error {
 	t := rand.Text()
 	if err := s.store.CreateSession(r.Context(), u.ID, t, sessionLength); err != nil {
 		return err
@@ -322,7 +367,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 	return reply(w, status, map[string]string{"token": t})
 }
 
-func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	if err := s.store.DeleteSession(r.Context(), token(r)); err != nil {
 		return err
 	}
@@ -334,16 +379,40 @@ type account struct {
 	IsStaff  bool             `json:"isStaff"`
 	Shop     *market.Shop     `json:"shop"`
 	Products []market.Product `json:"products"`
+	Ads      []market.Ad      `json:"ads"`
+	// Accounts are the shop's saved ways to get paid, without their keys.
+	Accounts []store.PaymentAccount `json:"accounts"`
+	// PlanPrices is what each plan the shop can move to now would cost.
+	PlanPrices  map[string]int64 `json:"planPrices"`
+	BannerWeeks int              `json:"bannerWeeks"` // included ones still unused
 }
 
-func (s *server) me(w http.ResponseWriter, r *http.Request, u store.User) error {
-	a := account{Email: u.Email, IsStaff: u.IsStaff, Products: []market.Product{}}
-	shop, err := s.store.ShopOf(r.Context(), u.ID)
-	if err == nil {
-		a.Shop = &shop
-		a.Products, err = s.store.ProductsOf(r.Context(), u.ID)
+func (s *Server) me(w http.ResponseWriter, r *http.Request, u store.User) error {
+	ctx := r.Context()
+	a := account{Email: u.Email, IsStaff: u.IsStaff, Products: []market.Product{},
+		Accounts: []store.PaymentAccount{}, PlanPrices: map[string]int64{}}
+	var err error
+	if a.Ads, err = s.store.AdsOf(ctx, u.ID); err != nil {
+		return err
 	}
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	shop, err := s.store.ShopOf(ctx, u.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return reply(w, http.StatusOK, a)
+	}
+	if err != nil {
+		return err
+	}
+	a.Shop = &shop
+	if a.Products, err = s.store.ProductsOf(ctx, u.ID); err != nil {
+		return err
+	}
+	if a.Accounts, err = s.store.PaymentAccounts(ctx, u.ID); err != nil {
+		return err
+	}
+	if a.PlanPrices, err = s.store.PlanPrices(ctx, shop.ID); err != nil {
+		return err
+	}
+	if a.BannerWeeks, err = s.store.BannerWeeksLeft(ctx, u.ID); err != nil {
 		return err
 	}
 	return reply(w, http.StatusOK, a)
@@ -351,7 +420,7 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, u store.User) error 
 
 // ---- Vendors ----
 
-func (s *server) applyForShop(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (s *Server) applyForShop(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var v market.Shop
 	if err := read(r, &v); err != nil {
 		return err
@@ -370,7 +439,7 @@ func (s *server) applyForShop(w http.ResponseWriter, r *http.Request, u store.Us
 	return done(w)
 }
 
-func (s *server) updateShop(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (s *Server) updateShop(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var body struct {
 		Currency string `json:"currency"`
 	}
@@ -386,7 +455,7 @@ func (s *server) updateShop(w http.ResponseWriter, r *http.Request, u store.User
 	return done(w)
 }
 
-func (s *server) addProduct(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (s *Server) addProduct(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var p market.Product
 	if err := read(r, &p); err != nil {
 		return err
@@ -396,7 +465,10 @@ func (s *server) addProduct(w http.ResponseWriter, r *http.Request, u store.User
 	}
 	err := s.store.AddProduct(r.Context(), u.ID, p)
 	if errors.Is(err, store.ErrShopClosed) {
-		return statusError{http.StatusConflict, "Your shop must be approved, with a current certificate, before you can list products."}
+		return statusError{http.StatusConflict, "Your shop must be open, with a current certificate and stall plan, before you can list products."}
+	}
+	if errors.Is(err, store.ErrPlanLimit) {
+		return statusError{http.StatusConflict, "Your stall plan is full. Remove a product or move to a bigger plan."}
 	}
 	if err != nil {
 		return err
@@ -404,7 +476,7 @@ func (s *server) addProduct(w http.ResponseWriter, r *http.Request, u store.User
 	return done(w)
 }
 
-func (s *server) removeProduct(w http.ResponseWriter, r *http.Request, u store.User) error {
+func (s *Server) removeProduct(w http.ResponseWriter, r *http.Request, u store.User) error {
 	id, err := pathID(r)
 	if err != nil {
 		return err
@@ -417,15 +489,15 @@ func (s *server) removeProduct(w http.ResponseWriter, r *http.Request, u store.U
 
 // ---- Staff ----
 
-func (s *server) pending(w http.ResponseWriter, r *http.Request, _ store.User) error {
-	shops, products, err := s.store.Pending(r.Context())
+func (s *Server) pending(w http.ResponseWriter, r *http.Request, _ store.User) error {
+	q, err := s.store.Queue(r.Context())
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]any{"shops": shops, "products": products})
+	return reply(w, http.StatusOK, q)
 }
 
-func (s *server) review(decide func(ctx context.Context, staffID, id string, approve bool) error) userHandler {
+func (s *Server) review(decide func(ctx context.Context, staffID, id string, approve bool) error) userHandler {
 	return func(w http.ResponseWriter, r *http.Request, u store.User) error {
 		id, err := pathID(r)
 		if err != nil {
@@ -451,7 +523,7 @@ func (s *server) review(decide func(ctx context.Context, staffID, id string, app
 	}
 }
 
-func (s *server) ads(w http.ResponseWriter, r *http.Request, _ store.User) error {
+func (s *Server) ads(w http.ResponseWriter, r *http.Request, _ store.User) error {
 	ads, err := s.store.Ads(r.Context())
 	if err != nil {
 		return err
@@ -459,7 +531,7 @@ func (s *server) ads(w http.ResponseWriter, r *http.Request, _ store.User) error
 	return reply(w, http.StatusOK, map[string]any{"ads": ads})
 }
 
-func (s *server) addAd(w http.ResponseWriter, r *http.Request, _ store.User) error {
+func (s *Server) addAd(w http.ResponseWriter, r *http.Request, _ store.User) error {
 	var a market.Ad
 	if err := read(r, &a); err != nil {
 		return err
@@ -477,7 +549,7 @@ func (s *server) addAd(w http.ResponseWriter, r *http.Request, _ store.User) err
 	return reply(w, http.StatusCreated, map[string]string{"id": id})
 }
 
-func (s *server) removeAd(w http.ResponseWriter, r *http.Request, _ store.User) error {
+func (s *Server) removeAd(w http.ResponseWriter, r *http.Request, _ store.User) error {
 	id, err := pathID(r)
 	if err != nil {
 		return err

@@ -58,7 +58,8 @@ void main() {
       ..add(avocados)
       ..add(kale)
       ..add(eggs);
-    expect(cart.byVendor, hasLength(2));
+    expect([for (final g in cart.groups) g.items.length], [1, 1, 1],
+        reason: 'one shop priced in two currencies is paid in two parts');
     expect(cart.itemCount, 4);
     expect(cart.subtotals, {
       Currency.kes: 2 * avocados.price + eggs.price,
@@ -66,6 +67,10 @@ void main() {
     });
     expect(cart.savings,
         {Currency.kes: 2 * (avocados.oldPrice! - avocados.price)});
+
+    cart.clear(kale.vendorId, Currency.usd);
+    expect(cart.itemCount, 3, reason: 'only the paid part leaves the basket');
+    cart.add(kale);
 
     // A product that stops being sold leaves the basket.
     backend.products.removeAt(0);

@@ -26,6 +26,19 @@ The database tables are created and updated at startup.
 | `TIME_ZONE` | `Africa/Nairobi` | Certificates expire at midnight here |
 | `ALLOWED_ORIGINS` | `*` | Websites that may call the API, separated by commas |
 | `TRUST_PROXY` | off | Set to `true` only behind a proxy that sets `X-Forwarded-For` |
+| `PUBLIC_URL` | none | This API's own `https://` address, which Safaricom and Pesapal call. Needed for payments |
+| `PAYMENTS_KEY` | none | Encrypts vendors' payment keys. Make one with `openssl rand -base64 32`. Needed for payments |
+| `PAYMENTS_LIVE` | off | Set to `true` to take real money. Otherwise the providers' test systems are used |
+| `MPESA_SHORTCODE`, `MPESA_TILL`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY` | none | Mezens's own M-Pesa, for stall plans and ads. Leave out `MPESA_TILL` for a paybill |
+| `PESAPAL_CONSUMER_KEY`, `PESAPAL_CONSUMER_SECRET` | none | Mezens's own Pesapal, for the same |
+
+Without `PUBLIC_URL` and `PAYMENTS_KEY`, all online payment is off. Keep
+`PAYMENTS_KEY` safe and backed up: if it is lost, every vendor has to enter
+their keys again. Never commit any of these.
+
+Demo shops have no payment keys, so to try a checkout, connect test keys from
+[Daraja](https://developer.safaricom.co.ke) or
+[Pesapal](https://developer.pesapal.com) to a shop of your own.
 
 Serve it over HTTPS in production: put it behind a proxy or host that handles
 certificates.
@@ -48,19 +61,30 @@ in the currency's smallest unit: `125000` is KES 1,250.
 | | Who | |
 |---|---|---|
 | `GET /healthz` | anyone | Checks the database too |
-| `GET /v1/catalog` | anyone | Open shops, products on sale, running ads |
+| `GET /v1/catalog` | anyone | Open shops, products on sale, running ads, plans and ad prices |
 | `POST /v1/auth/register`, `/login` | anyone | `{email, password}` returns `{token}`, valid for 30 days |
 | `POST /v1/auth/logout` | signed in | |
 | `GET /v1/me` | signed in | Account, shop and its products |
 | `PUT /v1/shop` | signed in | Apply, or apply again after a refusal or expiry |
 | `PATCH /v1/shop` | owner | `{currency}` for new products |
 | `POST /v1/shop/products` | owner | Sends a product for review |
-| `DELETE /v1/shop/products/{id}` | owner | |
+| `PATCH`, `DELETE /v1/shop/products/{id}` | owner | `{sponsored}` promotes it, within the plan's limit |
+| `PUT /v1/shop/delivery` | owner | Replaces the delivery options |
+| `PUT`, `PATCH`, `DELETE /v1/shop/payments/{mpesa or pesapal}` | owner | Save keys, `{enabled}`, remove |
+| `POST /v1/shop/plan` | owner | `{plan, method, phone}` starts a payment |
+| `GET /v1/shop/orders`, `POST /v1/shop/orders/{id}` | owner | Paid orders; `{status}` is `sent`, `done` or `cancelled` |
+| `POST /v1/orders`, `GET /v1/orders/{id}` | anyone | No account needed: the order's id is the key to it |
+| `POST /v1/orders/{id}/pay` | anyone | `{method, phone}` starts a payment |
+| `GET /v1/payments/{id}` | anyone | `pending`, `paid` or `failed` |
+| `POST /v1/ads/bookings`, `DELETE /v1/ads/bookings/{id}`, `POST .../pay` | signed in | Book, cancel and pay for a banner |
+| `/v1/callbacks/...` | Safaricom, Pesapal | Where payment results arrive |
 | `GET /v1/review` | staff | What's waiting |
-| `POST /v1/review/shops/{id}`, `/products/{id}` | staff | `{approve: true or false}` |
+| `POST /v1/review/shops/{id}`, `/products/{id}`, `/ads/{id}` | staff | `{approve: true or false}` |
+| `POST /v1/review/payments` | staff | Record a payment that came another way |
+| `GET /v1/income` | staff | Stall and ad income |
 | `GET`, `POST /v1/ads`, `DELETE /v1/ads/{id}` | staff | Manage banners |
 
-Book an ad:
+Run an ad without a booking or payment:
 
 ```
 curl localhost:8080/v1/ads -H "Authorization: Bearer $TOKEN" -d '{
@@ -72,4 +96,4 @@ curl localhost:8080/v1/ads -H "Authorization: Bearer $TOKEN" -d '{
 }'
 ```
 
-`placement` is `hero`, `side` or `inline`. Link to a `category` or a `shopId`.
+`placement` is `hero`, `side` or `inline`. Link to a `category`, a `shopId` or an outside `url`.

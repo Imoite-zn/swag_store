@@ -24,6 +24,7 @@ var (
 	ErrNameTaken  = errors.New("shop name taken")
 	ErrHasShop    = errors.New("already has a shop")
 	ErrShopClosed = errors.New("shop is not open")
+	ErrPlanLimit  = errors.New("the shop's plan does not allow more")
 )
 
 //go:embed migrations/*.sql
@@ -69,6 +70,12 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 func (s *Store) Today() time.Time {
 	y, m, d := s.now().In(s.loc).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// StartOf is when a calendar day begins in the marketplace's time zone.
+func (s *Store) StartOf(day time.Time) time.Time {
+	y, m, d := day.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, s.loc)
 }
 
 // Migrate applies the migrations that haven't run yet.
@@ -123,10 +130,13 @@ func (s *Store) Seed(ctx context.Context) error {
 		for _, v := range demo.Shops {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO shops (id, name, tagline, location, contact_email, color, currency,
-				                   cert_body, cert_number, cert_expires, status)
-				VALUES ($1, $2, $3, $4, 'demo@example.com', $5, $6, $7, $8, $9, 'approved')`,
+				                   cert_body, cert_number, cert_expires, status, plan, plan_from, plan_until)
+				VALUES ($1, $2, $3, $4, 'demo@example.com', $5, $6, $7, $8, $9, 'approved', 'premier', $10, $9)`,
 				v.ID, v.Name, v.Tagline, v.Location, v.Color, v.Currency,
-				v.Certificate.Body, v.Certificate.Number, expires); err != nil {
+				v.Certificate.Body, v.Certificate.Number, expires, s.Today()); err != nil {
+				return err
+			}
+			if err := insertDelivery(ctx, tx, v.ID, v.Currency, v.Delivery); err != nil {
 				return err
 			}
 		}
@@ -213,18 +223,40 @@ func hash(token string) []byte {
 
 // Queries using these take the current day as $1.
 const (
-	shopOpen    = `(s.status = 'approved' AND s.cert_expires >= $1::date)`
+	shopOpen    = `(s.status = 'approved' AND s.cert_expires >= $1::date AND coalesce(s.plan_until >= $1::date, false))`
 	shopColumns = `s.id, s.name, s.tagline, s.location, s.contact_email, s.color, s.currency,
-		s.cert_body, s.cert_number, s.cert_expires, s.status, ` + shopOpen
+		s.cert_body, s.cert_number, s.cert_expires, s.status, s.plan, s.plan_until, ` + shopOpen + `,
+		(SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'name', d.name,
+			'details', d.details, 'feeMinor', d.fee_minor, 'freeOver', d.free_over, 'currency', d.currency)
+			ORDER BY d.position), '[]')
+		 FROM delivery_options d WHERE d.shop_id = s.id AND d.position < ` + deliveryLimit + `),
+		ARRAY(SELECT m.method FROM payment_accounts m WHERE m.shop_id = s.id AND m.enabled ORDER BY m.method)`
+	// Before choosing a plan, a vendor can set up as many as the top one has.
+	deliveryLimit  = `coalesce((SELECT max_delivery FROM plans WHERE id = s.plan), (SELECT max(max_delivery) FROM plans))`
 	productColumns = `p.id, p.shop_id, s.name, p.name, p.description, p.ingredients, p.category,
 		p.price_minor, p.old_price_minor, p.currency, p.unit, p.art, p.color, p.diets, p.sponsored, p.status`
+	// onSale is every product shoppers can see. A shop that moves to a smaller
+	// plan keeps its oldest listings and promotions up to that plan's limits.
+	onSale = `(
+		SELECT p.id, p.shop_id, p.name, p.description, p.ingredients, p.category, p.price_minor,
+		       p.old_price_minor, p.currency, p.unit, p.art, p.color, p.diets, p.status, p.created_at,
+		       p.sponsored AND p.promoted <= l.max_promoted AS sponsored
+		FROM (SELECT *, row_number() OVER w AS place, count(*) FILTER (WHERE sponsored) OVER w AS promoted
+		      FROM products WHERE status = 'approved'
+		      WINDOW w AS (PARTITION BY shop_id ORDER BY created_at, id)) p
+		JOIN shops s ON s.id = p.shop_id JOIN plans l ON l.id = s.plan
+		WHERE ` + shopOpen + ` AND p.place <= coalesce(l.max_products, p.place))`
 )
 
 func scanShop(row pgx.CollectableRow) (market.Shop, error) {
 	var v market.Shop
 	c := &v.Certificate
+	var until *time.Time
 	err := row.Scan(&v.ID, &v.Name, &v.Tagline, &v.Location, &v.Email, &v.Color, &v.Currency,
-		&c.Body, &c.Number, &c.Expires.Time, &v.Status, &v.Open)
+		&c.Body, &c.Number, &c.Expires.Time, &v.Status, &v.Plan, &until, &v.Open, &v.Delivery, &v.Payments)
+	if until != nil {
+		v.PlanUntil = &market.Date{Time: *until}
+	}
 	return v, err
 }
 
@@ -238,6 +270,7 @@ func scanProduct(row pgx.CollectableRow) (market.Product, error) {
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
 func list[T any](ctx context.Context, q querier, scan pgx.RowToFunc[T], sql string, args ...any) ([]T, error) {
@@ -258,16 +291,22 @@ func (s *Store) Catalog(ctx context.Context) (c market.Catalog, err error) {
 			return err
 		}
 		for i := range c.Shops {
-			c.Shops[i].Email = ""
+			c.Shops[i].Email, c.Shops[i].Plan, c.Shops[i].PlanUntil = "", nil, nil
 		}
 		if c.Products, err = list(ctx, tx, scanProduct,
-			`SELECT `+productColumns+` FROM products p JOIN shops s ON s.id = p.shop_id
-			 WHERE p.status = 'approved' AND `+shopOpen+` ORDER BY p.created_at, p.id`, today); err != nil {
+			`SELECT `+productColumns+` FROM `+onSale+` p JOIN shops s ON s.id = p.shop_id
+			 ORDER BY p.created_at, p.id`, today); err != nil {
+			return err
+		}
+		if c.Plans, err = plans(ctx, tx); err != nil {
+			return err
+		}
+		if c.AdPrices, err = adPrices(ctx, tx); err != nil {
 			return err
 		}
 		c.Ads, err = list(ctx, tx, scanAd,
 			`SELECT `+adColumns+` FROM ads a LEFT JOIN shops s ON s.id = a.shop_id
-			 WHERE (a.shop_id IS NULL OR `+shopOpen+`)
+			 WHERE a.status = 'approved' AND a.paid_at IS NOT NULL AND (a.shop_id IS NULL OR `+shopOpen+`)
 			   AND (a.starts_at IS NULL OR a.starts_at <= $2) AND (a.ends_at IS NULL OR a.ends_at > $2)
 			 ORDER BY a.created_at, a.id`, today, s.now())
 		return err
@@ -322,19 +361,65 @@ func (s *Store) ProductsOf(ctx context.Context, userID string) ([]market.Product
 		 WHERE s.owner_id = $1 ORDER BY p.created_at, p.id`, userID)
 }
 
-// AddProduct sends a listing for review, if the user's shop is open.
+// AddProduct sends a listing for review, if the user's shop is open and its
+// plan has room.
 func (s *Store) AddProduct(ctx context.Context, userID string, p market.Product) error {
-	tag, err := s.db.Exec(ctx, `
-		INSERT INTO products (shop_id, name, description, ingredients, category, price_minor,
-		                      old_price_minor, currency, unit, art, color, diets)
-		SELECT s.id, $3, $4, $5, $6, $7, $8, coalesce(nullif($9::text, ''), s.currency), $10, $11, $12, $13
-		FROM shops s WHERE s.owner_id = $2 AND `+shopOpen,
-		s.Today(), userID, p.Name, p.Description, p.Ingredients, p.Category, p.PriceMinor,
-		p.OldPriceMinor, p.Currency, p.Unit, p.Art, p.Color, p.Diets)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrShopClosed
-	}
-	return err
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		// The lock stops two requests both taking the last place.
+		var shopID, currency string
+		var open, room bool
+		err := tx.QueryRow(ctx, `SELECT s.id, s.currency, `+shopOpen+` FROM shops s WHERE s.owner_id = $2 FOR UPDATE`,
+			s.Today(), userID).Scan(&shopID, &currency, &open)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if !open {
+			return ErrShopClosed
+		}
+		if err := tx.QueryRow(ctx, `
+			SELECT count(p.id) < coalesce(l.max_products, count(p.id) + 1)
+			FROM shops s JOIN plans l ON l.id = s.plan
+			LEFT JOIN products p ON p.shop_id = s.id AND p.status <> 'rejected'
+			WHERE s.id = $1 GROUP BY l.id`, shopID).Scan(&room); err != nil {
+			return err
+		}
+		if !room {
+			return ErrPlanLimit
+		}
+		if p.Currency == "" {
+			p.Currency = currency
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO products (shop_id, name, description, ingredients, category, price_minor,
+			                      old_price_minor, currency, unit, art, color, diets)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			shopID, p.Name, p.Description, p.Ingredients, p.Category, p.PriceMinor,
+			p.OldPriceMinor, p.Currency, p.Unit, p.Art, p.Color, p.Diets)
+		return err
+	})
+}
+
+// Promote switches a product's promotion on or off.
+func (s *Store) Promote(ctx context.Context, userID, productID string, on bool) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var shopID string
+		if err := tx.QueryRow(ctx, `SELECT id FROM shops WHERE owner_id = $1 FOR UPDATE`, userID).Scan(&shopID); err != nil {
+			return notFound(err)
+		}
+		if on {
+			var room bool
+			if err := tx.QueryRow(ctx, `
+				SELECT coalesce((SELECT max_promoted FROM plans l JOIN shops s ON s.plan = l.id WHERE s.id = $1), 0) >
+				       (SELECT count(*) FROM products WHERE shop_id = $1 AND sponsored AND status <> 'rejected' AND id <> $2)`,
+				shopID, productID).Scan(&room); err != nil {
+				return err
+			}
+			if !room {
+				return ErrPlanLimit
+			}
+		}
+		return changed(tx.Exec(ctx, `UPDATE products SET sponsored = $3 WHERE id = $2 AND shop_id = $1`, shopID, productID, on))
+	})
 }
 
 func (s *Store) RemoveProduct(ctx context.Context, userID, productID string) error {
@@ -345,15 +430,39 @@ func (s *Store) RemoveProduct(ctx context.Context, userID, productID string) err
 
 // ---- Review ----
 
-func (s *Store) Pending(ctx context.Context) (shops []market.Shop, products []market.Product, err error) {
-	if shops, err = list(ctx, s.db, scanShop,
-		`SELECT `+shopColumns+` FROM shops s WHERE s.status = 'pending' ORDER BY s.created_at`, s.Today()); err != nil {
-		return nil, nil, err
+// Queue is the work waiting for staff.
+type Queue struct {
+	Shops    []market.Shop    `json:"shops"`
+	Products []market.Product `json:"products"`
+	Ads      []market.Ad      `json:"ads"`
+	// Approved, but not paid for yet.
+	UnpaidShops []market.Shop `json:"unpaidShops"`
+	UnpaidAds   []market.Ad   `json:"unpaidAds"`
+}
+
+func (s *Store) Queue(ctx context.Context) (q Queue, err error) {
+	today := s.Today()
+	if q.Shops, err = list(ctx, s.db, scanShop,
+		`SELECT `+shopColumns+` FROM shops s WHERE s.status = 'pending' ORDER BY s.created_at`, today); err != nil {
+		return q, err
 	}
-	products, err = list(ctx, s.db, scanProduct,
+	if q.Products, err = list(ctx, s.db, scanProduct,
 		`SELECT `+productColumns+` FROM products p JOIN shops s ON s.id = p.shop_id
-		 WHERE p.status = 'pending' ORDER BY p.created_at`)
-	return shops, products, err
+		 WHERE p.status = 'pending' ORDER BY p.created_at`); err != nil {
+		return q, err
+	}
+	if q.Ads, err = list(ctx, s.db, scanAd,
+		`SELECT `+adColumns+` FROM ads a WHERE a.status = 'pending' ORDER BY a.created_at`); err != nil {
+		return q, err
+	}
+	if q.UnpaidShops, err = list(ctx, s.db, scanShop,
+		`SELECT `+shopColumns+` FROM shops s WHERE s.status = 'approved'
+		 AND coalesce(s.plan_until < $1::date, true) ORDER BY s.created_at`, today); err != nil {
+		return q, err
+	}
+	q.UnpaidAds, err = list(ctx, s.db, scanAd,
+		`SELECT `+adColumns+` FROM ads a WHERE a.status = 'approved' AND a.paid_at IS NULL ORDER BY a.created_at`)
+	return q, err
 }
 
 func decision(approve bool) string {
@@ -380,22 +489,23 @@ func (s *Store) ReviewProduct(ctx context.Context, staffID, id string, approve b
 // ---- Ads ----
 
 const adColumns = `a.id, a.placement, a.advertiser, a.headline, a.body, a.cta, a.background, a.art,
-	a.shop_id, a.category, a.starts_at, a.ends_at`
+	a.shop_id, a.category, a.url, a.starts_at, a.ends_at, a.status, a.weeks, a.price_minor, a.paid_at IS NOT NULL`
 
 func scanAd(row pgx.CollectableRow) (market.Ad, error) {
 	var a market.Ad
 	err := row.Scan(&a.ID, &a.Placement, &a.Advertiser, &a.Headline, &a.Body, &a.CTA, &a.Background, &a.Art,
-		&a.ShopID, &a.Category, &a.StartsAt, &a.EndsAt)
+		&a.ShopID, &a.Category, &a.URL, &a.StartsAt, &a.EndsAt, &a.Status, &a.Weeks, &a.PriceMinor, &a.Paid)
 	return a, err
 }
 
+// insertAd adds an ad that staff arranged, so it needs no review or payment.
 func insertAd(ctx context.Context, q querier, a market.Ad) (id string, err error) {
 	err = q.QueryRow(ctx, `
 		INSERT INTO ads (placement, advertiser, headline, body, cta, background, art,
-		                 shop_id, category, starts_at, ends_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		                 shop_id, category, url, starts_at, ends_at, paid_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now()) RETURNING id`,
 		a.Placement, a.Advertiser, a.Headline, a.Body, a.CTA, a.Background, a.Art,
-		a.ShopID, a.Category, a.StartsAt, a.EndsAt).Scan(&id)
+		a.ShopID, a.Category, a.URL, a.StartsAt, a.EndsAt).Scan(&id)
 	if violates(err, "ads_shop_id_fkey") {
 		return "", market.Problem("That shop does not exist.")
 	}

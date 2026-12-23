@@ -25,12 +25,42 @@ Run the app's tests with `flutter test`.
 
 1. A vendor signs up and applies from **Sell** with their organic certificate.
 2. Staff approve the shop at the **Review desk** (in the menu, staff only).
-3. The vendor adds products. Prohibited synthetic ingredients are refused
+3. The vendor pays for a stall plan, and the shop opens.
+4. The vendor connects M-Pesa, Pesapal or both, and adds delivery options.
+   Until then people can see the shop but not order from it.
+5. The vendor adds products. Prohibited synthetic ingredients are refused
    automatically (`backend/internal/market/market.go`).
-4. Staff approve each product, and it goes on sale.
+6. Staff approve each product, and it goes on sale.
 
-If a certificate expires, the shop, its products and its ads are hidden until
-the vendor renews it and staff approve the renewal.
+If a certificate or stall plan expires, the shop, its products and its ads are hidden until
+it is renewed. Staff approve each new certificate.
+
+## How Mezens earns
+
+Shops pay once a year for a stall. There is no commission.
+
+| | Starter | Growth | Premier |
+|---|---|---|---|
+| A year | KES 6,000 | KES 15,000 | KES 40,000 |
+| Products | 20 | 100 | Unlimited |
+| Delivery options | 2 | 5 | 10 |
+| Products promoted in listings | | 3 | 10 |
+| Home page banners | | | 4 weeks |
+
+Any business can also buy home page banners from **Advertise** in the menu, by
+the week: KES 3,000 (hero), 1,500 (side) or 1,000 (inline). Prices and limits
+are in the `plans` and `ad_prices` database tables.
+
+## Checkout and delivery
+
+Each vendor sets their own delivery options (pickup, rider or courier), each
+with a fee and, if they like, an order size that makes it free. A basket can
+hold products from many shops; each shop is checked out and paid separately.
+
+Shoppers pay the vendor directly, by M-Pesa STK push (KES only) or Pesapal, with
+the vendor's own keys. Mezens never holds that money, so refunds also come from
+the vendor. Stall plans and banners are paid to Mezens's own accounts. The
+backend README explains the settings.
 
 ## Currency
 
@@ -42,12 +72,13 @@ currencies shows a subtotal for each.
 ## Ads
 
 Home page banners are `hero` (rotating), `side` (beside the hero) or `inline`
-(full width). Each can have start and end dates, and all are labelled
-"Sponsored". Staff add them through the API; see the backend README.
+(full width), and all are labelled "Sponsored". Banners for outside businesses
+open their website. Staff check each one at the Review desk before it can be
+paid for, and can take any down under **Income and ads**.
 
 ## Not built yet
 
-- Checkout, payments and vendor payouts
-- Email: address confirmation and password reset
+- Email: order notices, address confirmation and password reset. For now vendors
+  see new orders only when they open **Orders**.
 - Product photo uploads (vendors choose built-in illustrations)
-- Screens for managing ads
+- Reminders before a stall plan runs out

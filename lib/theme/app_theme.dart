@@ -96,6 +96,8 @@ ThemeData buildTheme() {
       backgroundColor: Colors.white,
       selectedColor: AppColors.sprout,
     ),
+    dialogTheme: DialogTheme(
+        backgroundColor: Colors.white, titleTextStyle: text.titleLarge),
     snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating, width: 400),
   );

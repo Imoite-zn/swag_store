@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shoe_app/models/business.dart';
 import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 
@@ -36,9 +37,7 @@ class OrganicCertificate {
   Map<String, dynamic> toJson() => {
         'body': body,
         'number': number,
-        'expires': '${expires.year.toString().padLeft(4, '0')}-'
-            '${expires.month.toString().padLeft(2, '0')}-'
-            '${expires.day.toString().padLeft(2, '0')}',
+        'expires': dayToJson(expires),
       };
 }
 
@@ -54,6 +53,10 @@ class Vendor {
     required this.currency,
     required this.status,
     required this.isOpen,
+    required this.delivery,
+    required this.payments,
+    this.planId,
+    this.planUntil,
   });
 
   final String id;
@@ -70,13 +73,35 @@ class Vendor {
   final Currency currency;
   final ReviewStatus status;
 
-  /// Approved, with a current certificate.
+  /// Approved, with a current certificate and stall plan.
   final bool isOpen;
+
+  final List<DeliveryOption> delivery;
+
+  /// The ways to pay that the vendor has switched on.
+  final List<PaymentMethod> payments;
+
+  /// The stall plan last paid for, and the last day it covers. Known only to
+  /// the shop's owner and staff.
+  final String? planId;
+  final DateTime? planUntil;
 
   /// Turned down, or approved with a certificate that has since expired.
   bool get canApplyAgain =>
       status == ReviewStatus.rejected ||
-      (status == ReviewStatus.approved && !isOpen);
+      (status == ReviewStatus.approved &&
+          !isOpen &&
+          certificate.expires.isBefore(DateUtils.dateOnly(DateTime.now())));
+
+  List<DeliveryOption> deliveryFor(Currency currency) =>
+      delivery.where((d) => d.currency == currency).toList();
+
+  List<PaymentMethod> paymentsFor(Currency currency) =>
+      payments.where((m) => m.takes(currency)).toList();
+
+  /// Whether shoppers can check out with prices in [currency].
+  bool takesOrders(Currency currency) =>
+      deliveryFor(currency).isNotEmpty && paymentsFor(currency).isNotEmpty;
 
   factory Vendor.fromJson(Map<String, dynamic> json) => Vendor(
         id: json['id'] as String,
@@ -90,5 +115,12 @@ class Vendor {
         currency: Currency.fromCode(json['currency'] as String),
         status: ReviewStatus.values.byName(json['status'] as String),
         isOpen: json['open'] as bool,
+        delivery: [
+          for (final d in json['delivery'] as List)
+            DeliveryOption.fromJson(d as Map<String, dynamic>),
+        ],
+        payments: PaymentMethod.listFrom(json['payments']),
+        planId: json['plan'] as String?,
+        planUntil: dateFrom(json['planUntil']),
       );
 }

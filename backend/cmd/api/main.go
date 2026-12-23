@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/imoite-zn/swag_store/backend/internal/api"
 	"github.com/imoite-zn/swag_store/backend/internal/market"
+	"github.com/imoite-zn/swag_store/backend/internal/pay"
 	"github.com/imoite-zn/swag_store/backend/internal/store"
 )
 
@@ -40,15 +42,15 @@ func env(name, fallback string) string {
 }
 
 func run(ctx context.Context, args []string) error {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
+	database := os.Getenv("DATABASE_URL")
+	if database == "" {
 		return errors.New("set DATABASE_URL, for example postgres://mezens:mezens@localhost:5432/mezens")
 	}
 	loc, err := time.LoadLocation(env("TIME_ZONE", "Africa/Nairobi"))
 	if err != nil {
 		return err
 	}
-	st, err := store.Open(ctx, url, loc)
+	st, err := store.Open(ctx, database, loc)
 	if err != nil {
 		return fmt.Errorf("connect to the database: %w", err)
 	}
@@ -77,13 +79,69 @@ func run(ctx context.Context, args []string) error {
 	}
 }
 
+// payments reads the payment settings. With none set, checkout is off.
+func payments(opts *api.Options) error {
+	publicURL, key := os.Getenv("PUBLIC_URL"), os.Getenv("PAYMENTS_KEY")
+	if publicURL == "" && key == "" {
+		slog.Warn("online payments are off: set PUBLIC_URL and PAYMENTS_KEY to switch them on")
+		return nil
+	}
+	if u, err := url.Parse(publicURL); err != nil || u.Scheme != "https" || u.Host == "" {
+		return errors.New("PUBLIC_URL must be this API's https address, so that Safaricom and Pesapal can reach it")
+	}
+	vault, err := pay.NewVault(key)
+	if err != nil {
+		return fmt.Errorf("PAYMENTS_KEY %w", err)
+	}
+	live := os.Getenv("PAYMENTS_LIVE") == "true"
+	opts.Vault, opts.Payments = vault, pay.New(pay.NewConfig(publicURL, live))
+	if !live {
+		slog.Warn("payments use the providers' test systems: set PAYMENTS_LIVE=true to take real money")
+	}
+
+	mpesa := pay.MPesaKeys{ShortCode: os.Getenv("MPESA_SHORTCODE"), Till: os.Getenv("MPESA_TILL"),
+		ConsumerKey: os.Getenv("MPESA_CONSUMER_KEY"), ConsumerSecret: os.Getenv("MPESA_CONSUMER_SECRET"),
+		Passkey: os.Getenv("MPESA_PASSKEY")}
+	switch {
+	case mpesa == (pay.MPesaKeys{}):
+	case mpesa.ShortCode == "" || mpesa.ConsumerKey == "" || mpesa.ConsumerSecret == "" || mpesa.Passkey == "":
+		return errors.New("set all of MPESA_SHORTCODE, MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET and MPESA_PASSKEY, or none")
+	default:
+		opts.MPesa = &mpesa
+	}
+	pesapal := pay.PesapalKeys{ConsumerKey: os.Getenv("PESAPAL_CONSUMER_KEY"), ConsumerSecret: os.Getenv("PESAPAL_CONSUMER_SECRET")}
+	switch {
+	case pesapal == (pay.PesapalKeys{}):
+	case pesapal.ConsumerKey == "" || pesapal.ConsumerSecret == "":
+		return errors.New("set both PESAPAL_CONSUMER_KEY and PESAPAL_CONSUMER_SECRET, or neither")
+	default:
+		opts.Pesapal = &pesapal
+	}
+	return nil
+}
+
 func serve(ctx context.Context, st *store.Store) error {
+	opts := api.Options{
+		AllowedOrigins: strings.Split(env("ALLOWED_ORIGINS", "*"), ","),
+		TrustProxy:     os.Getenv("TRUST_PROXY") == "true",
+	}
+	if err := payments(&opts); err != nil {
+		return err
+	}
+	handler := api.New(st, opts)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Minute):
+				handler.CheckPayments(ctx)
+			}
+		}
+	}()
 	server := &http.Server{
-		Addr: ":" + env("PORT", "8080"),
-		Handler: api.New(st, api.Options{
-			AllowedOrigins: strings.Split(env("ALLOWED_ORIGINS", "*"), ","),
-			TrustProxy:     os.Getenv("TRUST_PROXY") == "true",
-		}),
+		Addr:              ":" + env("PORT", "8080"),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

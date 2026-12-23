@@ -12,6 +12,10 @@ import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/models/vendor.dart';
 import 'package:shoe_app/pages/add_product_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
+import 'package:shoe_app/pages/delivery_page.dart';
+import 'package:shoe_app/pages/payment_settings_page.dart';
+import 'package:shoe_app/pages/plan_page.dart';
+import 'package:shoe_app/pages/shop_orders_page.dart';
 import 'package:shoe_app/pages/vendor_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
@@ -40,9 +44,19 @@ class _SellPageState extends State<SellPage> {
     final vendor = market.myVendor;
     final Widget content;
     if (market.account == null) {
-      content = const SignInForm(
-          title: 'Sell on $appName',
-          reason: 'You need an account to open a shop or manage one.');
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SignInForm(
+              title: 'Sell on $appName',
+              reason: 'Open a stall, keep all of what you sell, and pay one '
+                  'fee a year. You need an account to start.'),
+          const SizedBox(height: 36),
+          Text('Stall plans', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 14),
+          const PlanCards(),
+        ],
+      );
     } else if (vendor == null || vendor.canApplyAgain) {
       content = _ShopForm(previous: vendor);
     } else {
@@ -227,10 +241,33 @@ class _Dashboard extends StatelessWidget {
     final products = market.myProducts;
     final open = vendor.isOpen;
     final text = Theme.of(context).textTheme;
+    final approved = vendor.status == ReviewStatus.approved;
+    final day = MaterialLocalizations.of(context).formatShortDate;
     final status = open
         ? 'Your shop is open. New products are checked before they go on sale.'
-        : 'We are checking your certificate. You can add products once your '
-            'shop is approved.';
+        : approved
+            ? 'Your shop is approved. Choose a stall plan to open it.'
+            : 'We are checking your certificate. You can choose a stall plan '
+                'and add products once your shop is approved.';
+    final plan =
+        market.plans.where((p) => p.id == vendor.planId).firstOrNull?.name;
+    final methods = vendor.payments.map((m) => m.label).join(' and ');
+    // The three things a shop needs, with how each one stands.
+    Widget setting(IconData icon, String title, String state, bool ready,
+            void Function(BuildContext) open) =>
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon, color: AppColors.leaf),
+          title: Text(title),
+          subtitle: Text(state,
+              style: ready
+                  ? null
+                  : TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.error)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => open(context),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -257,11 +294,52 @@ class _Dashboard extends StatelessWidget {
                 label: const Text('Add product'),
               ),
               OutlinedButton(
+                onPressed: () => ShopOrdersPage.open(context),
+                child: const Text('Orders'),
+              ),
+              OutlinedButton(
                 onPressed: () => VendorPage.open(context, vendor.id),
                 child: const Text('See my shop'),
               ),
+              OutlinedButton(
+                onPressed: () => goTo(context, '/advertise'),
+                child: const Text('Advertise'),
+              ),
             ],
           ),
+        if (approved) ...[
+          const SizedBox(height: 20),
+          Panel(
+            child: Column(
+              children: [
+                setting(
+                    Icons.storefront_outlined,
+                    'Stall plan',
+                    open
+                        ? '$plan, until ${day(vendor.planUntil!)}'
+                        : 'Choose a plan to open your shop',
+                    open,
+                    PlanPage.open),
+                setting(
+                    Icons.payments_outlined,
+                    'Getting paid',
+                    methods.isEmpty
+                        ? 'Connect M-Pesa or Pesapal to take orders'
+                        : '$methods on',
+                    methods.isNotEmpty,
+                    PaymentSettingsPage.open),
+                setting(
+                    Icons.local_shipping_outlined,
+                    'Delivery',
+                    vendor.delivery.isEmpty
+                        ? 'Add a delivery option to take orders'
+                        : vendor.delivery.map((d) => d.name).join(', '),
+                    vendor.delivery.isNotEmpty,
+                    DeliveryPage.open),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 28),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -293,13 +371,27 @@ class _Dashboard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(p.currency.format(p.price)),
-                        StatusTag(p.status)
+                        StatusTag(p.status),
+                        if (p.sponsored)
+                          const Tag('Promoted', color: Color(0xFFD5EAF7)),
                       ],
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Remove ${p.name}',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _confirmRemove(context, p),
+                    trailing: PopupMenuButton<VoidCallback>(
+                      tooltip: 'Options for ${p.name}',
+                      onSelected: (run) => run(),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: () =>
+                              _show(context, market.promote(p, !p.sponsored)),
+                          child: Text(p.sponsored
+                              ? 'Stop promoting'
+                              : 'Promote in listings'),
+                        ),
+                        PopupMenuItem(
+                          value: () => _confirmRemove(context, p),
+                          child: const Text('Remove'),
+                        ),
+                      ],
                     ),
                   ),
               ],

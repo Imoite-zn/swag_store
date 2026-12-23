@@ -17,6 +17,17 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://mezens:mezens@db:5432/mezens
+      # Payments are off until these are set in your shell or a .env file.
+      PUBLIC_URL:
+      PAYMENTS_KEY:
+      PAYMENTS_LIVE:
+      MPESA_SHORTCODE:
+      MPESA_TILL:
+      MPESA_CONSUMER_KEY:
+      MPESA_CONSUMER_SECRET:
+      MPESA_PASSKEY:
+      PESAPAL_CONSUMER_KEY:
+      PESAPAL_CONSUMER_SECRET:
     ports: ["8080:8080"]
     depends_on:
       db:

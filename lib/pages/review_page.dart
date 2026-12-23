@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shoe_app/components/ad_slots.dart';
 import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
 import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/components/sign_in_form.dart';
+import 'package:shoe_app/models/ad_banner.dart';
+import 'package:shoe_app/models/business.dart';
 import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/money.dart';
+import 'package:shoe_app/models/vendor.dart';
+import 'package:shoe_app/pages/advertise_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
 
-/// Where staff approve shops and products. The backend refuses anyone else.
+/// Where staff approve shops, products and banners, and record payments. The backend refuses anyone else.
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key});
 
@@ -28,6 +34,35 @@ class _ReviewPageState extends State<ReviewPage> {
   Future<void> _run(Future<String?> work) async {
     final problem = await work;
     if (mounted) setState(() => _problem = problem);
+  }
+
+  Widget _unpaid(String title, VoidCallback record) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Panel(
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              OutlinedButton(
+                  onPressed: record, child: const Text('Record payment')),
+            ],
+          ),
+        ),
+      );
+
+  Future<void> _record({Vendor? vendor, AdBanner? ad}) async {
+    final market = context.read<Marketplace>();
+    final found = await showDialog<(Plan?, String)>(
+      context: context,
+      builder: (_) =>
+          _RecordDialog(plans: vendor == null ? const [] : market.plans),
+    );
+    if (found == null || !mounted) return;
+    final (plan, reference) = found;
+    await _run(market.recordPayment(
+        vendor: vendor, plan: plan, ad: ad, reference: reference));
   }
 
   @override
@@ -54,7 +89,8 @@ class _ReviewPageState extends State<ReviewPage> {
     final dates = MaterialLocalizations.of(context);
 
     Widget entry(String id, String title, List<String> facts,
-            Future<String?> Function(bool approve) decide) =>
+            Future<String?> Function(bool approve) decide,
+            {AdBanner? preview}) =>
         Padding(
           key: ValueKey(id),
           padding: const EdgeInsets.only(bottom: 12),
@@ -65,6 +101,10 @@ class _ReviewPageState extends State<ReviewPage> {
                 Text(title, style: text.titleLarge),
                 const SizedBox(height: 6),
                 for (final f in facts) Text(f),
+                if (preview != null) ...[
+                  const SizedBox(height: 12),
+                  AdPreview(preview),
+                ],
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
@@ -98,7 +138,8 @@ class _ReviewPageState extends State<ReviewPage> {
             if (_problem != null) ProblemText(_problem!),
             if (market.pendingVendors != null &&
                 vendors.isEmpty &&
-                products.isEmpty)
+                products.isEmpty &&
+                market.pendingAds.isEmpty)
               const Text('Nothing is waiting for review.'),
             for (final v in vendors)
               entry(
@@ -123,9 +164,103 @@ class _ReviewPageState extends State<ReviewPage> {
                 ],
                 (ok) => market.reviewProduct(p.id, approve: ok),
               ),
+            for (final ad in market.pendingAds)
+              entry(
+                ad.id,
+                ad.headline,
+                [
+                  'Banner from ${ad.advertiser}',
+                  if (ad.website != null) 'Opens ${ad.website}',
+                  '${ad.placement.label}, ${weeksText(ad.weeks ?? 1)}, '
+                      '${ad.price == 0 ? 'included in the shop’s plan' : Currency.kes.format(ad.price)}',
+                ],
+                (ok) => market.reviewAd(ad.id, approve: ok),
+                preview: ad,
+              ),
+            if (market.unpaidVendors.isNotEmpty ||
+                market.unpaidAds.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text('Waiting for payment', style: text.titleLarge),
+              const SizedBox(height: 6),
+              const Text('Online payments start these by themselves. Record a '
+                  'payment only if the money came another way, such as by bank '
+                  'transfer.'),
+              const SizedBox(height: 14),
+              for (final v in market.unpaidVendors)
+                _unpaid('${v.name}: stall plan', () => _record(vendor: v)),
+              for (final ad in market.unpaidAds)
+                _unpaid(
+                    '${ad.advertiser}: banner, ${Currency.kes.format(ad.price)}',
+                    () => _record(ad: ad)),
+            ],
           ]),
         ),
       ],
     );
   }
+}
+
+class _RecordDialog extends StatefulWidget {
+  const _RecordDialog({required this.plans});
+
+  /// Plans to choose from. Empty for an ad.
+  final List<Plan> plans;
+
+  @override
+  State<_RecordDialog> createState() => _RecordDialogState();
+}
+
+class _RecordDialogState extends State<_RecordDialog> {
+  final _reference = TextEditingController();
+  late Plan? _plan = widget.plans.firstOrNull;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Record a payment'),
+        scrollable: true,
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            spacing: 14,
+            children: [
+              const SizedBox.shrink(),
+              if (widget.plans.isNotEmpty)
+                DropdownButtonFormField(
+                  value: _plan,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Plan paid for'),
+                  items: [
+                    for (final p in widget.plans)
+                      DropdownMenuItem(
+                          value: p,
+                          child: Text(
+                              '${p.name}, ${Currency.kes.format(p.price)}')),
+                  ],
+                  onChanged: (p) => setState(() => _plan = p),
+                ),
+              TextField(
+                controller: _reference,
+                maxLength: 60,
+                decoration: const InputDecoration(
+                    labelText: 'Payment reference',
+                    helperText: 'Such as the bank or M-Pesa code'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, (_plan, _reference.text)),
+              child: const Text('Save payment')),
+        ],
+      );
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
+import 'package:shoe_app/components/order_card.dart';
 import 'package:shoe_app/components/product_art.dart';
 import 'package:shoe_app/components/product_card.dart';
 import 'package:shoe_app/models/cart.dart';
 import 'package:shoe_app/models/product.dart';
+import 'package:shoe_app/pages/checkout_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
 class CartPage extends StatelessWidget {
@@ -13,7 +15,7 @@ class CartPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
-    final groups = cart.byVendor;
+    final groups = cart.groups;
     final text = Theme.of(context).textTheme;
     if (groups.isEmpty) {
       return MarketScaffold(route: '/cart', slivers: [
@@ -35,52 +37,61 @@ class CartPage extends StatelessWidget {
 
     final lines = Column(
       children: [
-        for (final MapEntry(key: vendor, value: products) in groups.entries)
+        for (final group in groups)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('From ${vendor.name}', style: text.titleMedium),
-                  for (final p in products) _CartLine(product: p),
+                  Text('From ${group.vendor.name}', style: text.titleMedium),
+                  for (final p in group.items.keys) _CartLine(product: p),
+                  const SizedBox(height: 18),
+                  if (group.vendor.takesOrders(group.currency))
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton(
+                          onPressed: () => CheckoutPage.open(
+                              context, group.vendor.id, group.currency),
+                          child: Text('Check out '
+                              '${group.currency.format(group.subtotal)}'),
+                        ),
+                        const Text('Delivery is added next.'),
+                      ],
+                    )
+                  else
+                    const Text('This shop doesn’t take online orders yet.',
+                        style: TextStyle(color: AppColors.muted)),
                 ],
               ),
             ),
           ),
       ],
     );
-    Widget row(String label, String value, {bool strong = false}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(
-                fontSize: strong ? 20 : 15,
-                fontWeight: strong ? FontWeight.w800 : FontWeight.w400),
-            child: Row(children: [Expanded(child: Text(label)), Text(value)]),
-          ),
-        );
     final summary = Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Summary', style: text.titleLarge),
           const SizedBox(height: 10),
-          row('Items', '${cart.itemCount}'),
-          row('Shops', '${groups.length}'),
+          AmountRow('Items', '${cart.itemCount}'),
+          AmountRow(
+              'Shops', '${groups.map((g) => g.vendor.id).toSet().length}'),
           for (final MapEntry(key: c, value: v) in cart.savings.entries)
-            row('You save', c.format(v)),
-          if (cart.deliveryArea.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Deliver to ${cart.deliveryArea}. ${cart.deliveryWindow}.'),
-          ],
+            AmountRow('You save', c.format(v)),
           const Divider(height: 24),
           for (final MapEntry(key: c, value: v) in cart.subtotals.entries)
-            row('Subtotal', c.format(v), strong: true),
+            AmountRow('Subtotal', c.format(v), strong: true),
           if (cart.subtotals.length > 1)
             const Text('Your shops charge in different currencies.'),
-          const SizedBox(height: 10),
-          const Text('Checkout is not available yet.',
-              style: TextStyle(color: AppColors.muted)),
+          if (groups.length > 1) ...[
+            const SizedBox(height: 10),
+            const Text('Each shop delivers and is paid separately, so check '
+                'out with them one at a time.'),
+          ],
         ],
       ),
     );
@@ -118,7 +129,10 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(padding: const EdgeInsets.all(18), child: child),
+        child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            child: child),
       );
 }
 

@@ -23,6 +23,8 @@ type fixture struct {
 	t     *testing.T
 	store *store.Store
 	http  *httptest.Server
+	api   *Server
+	banks *banks
 	now   time.Time
 }
 
@@ -61,7 +63,9 @@ func setup(t *testing.T) *fixture {
 			t.Fatal(err)
 		}
 	}
-	f.http = httptest.NewServer(New(st, Options{AllowedOrigins: []string{"*"}}))
+	f.banks = newBanks(t)
+	f.api = New(st, f.banks.options())
+	f.http = httptest.NewServer(f.api)
 	t.Cleanup(func() {
 		f.http.Close()
 		st.Close()
@@ -145,13 +149,21 @@ var (
 		"category": "pantry", "priceMinor": 35000, "unit": "1 kg", "art": "pouch", "color": "#5D9B3A", "diets": []string{"vegan"}}
 )
 
-// openShop signs up a vendor and has their shop approved.
+// openShop signs up a vendor, has their shop approved and records a year's
+// stall fee.
 func (f *fixture) openShop(staff, email, name string) string {
 	f.t.Helper()
 	token := f.signUp(email)
 	f.call(204, "PUT", "/v1/shop", token, with(shopForm, fields{"name": name}))
-	f.call(204, "POST", "/v1/review/shops/"+f.me(token).Shop.ID, staff, fields{"approve": true})
+	id := f.me(token).Shop.ID
+	f.call(204, "POST", "/v1/review/shops/"+id, staff, fields{"approve": true})
+	f.payStall(staff, id, "growth")
 	return token
+}
+
+func (f *fixture) payStall(staff, shopID, plan string) {
+	f.t.Helper()
+	f.call(204, "POST", "/v1/review/payments", staff, fields{"shopId": shopID, "plan": plan, "reference": "BANK-1"})
 }
 
 func TestSellingNeedsBothApprovals(t *testing.T) {
@@ -168,6 +180,8 @@ func TestSellingNeedsBothApprovals(t *testing.T) {
 
 	f.call(204, "POST", "/v1/review/shops/"+shop.ID, staff, fields{"approve": true})
 	f.call(409, "POST", "/v1/review/shops/"+shop.ID, staff, fields{"approve": false}) // already decided
+	f.call(409, "POST", "/v1/shop/products", vendor, productForm)                     // no stall fee yet
+	f.payStall(staff, shop.ID, "starter")
 	// Fields a vendor must not control are ignored.
 	f.call(204, "POST", "/v1/shop/products", vendor, with(productForm, fields{"status": "approved", "sponsored": true}))
 	if n := len(f.catalog().Products); n != 0 {

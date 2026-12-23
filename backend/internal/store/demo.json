@@ -10,7 +10,30 @@
    "certificate": {
     "body": "EU Organic",
     "number": "DEMO-GREENRIDGE"
-   }
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
   },
   {
    "id": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
@@ -22,7 +45,23 @@
    "certificate": {
     "body": "USDA Organic",
     "number": "DEMO-HIVEHOME"
-   }
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    }
+   ]
   },
   {
    "id": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
@@ -34,7 +73,30 @@
    "certificate": {
     "body": "COSMOS Organic",
     "number": "DEMO-STILLWATER"
-   }
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
   },
   {
    "id": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
@@ -46,7 +108,23 @@
    "certificate": {
     "body": "Soil Association",
     "number": "DEMO-MEADOW"
-   }
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    }
+   ]
   },
   {
    "id": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
@@ -58,7 +136,30 @@
    "certificate": {
     "body": "Ecocert",
     "number": "DEMO-LEAFCUP"
-   }
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
   }
  ],
  "products": [

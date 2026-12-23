@@ -81,8 +81,14 @@ type Shop struct {
 	Currency    string      `json:"currency"`
 	Certificate Certificate `json:"certificate"`
 	Status      string      `json:"status"`
-	// Open is true when the shop is approved and its certificate is current.
-	Open bool `json:"open"`
+	// Plan is the stall plan last paid for. For the owner and staff only.
+	Plan      *string `json:"plan"`
+	PlanUntil *Date   `json:"planUntil"` // the last day it covers
+	// Open is true when the shop is approved and its certificate and plan are
+	// both current.
+	Open     bool       `json:"open"`
+	Delivery []Delivery `json:"delivery"`
+	Payments []string   `json:"payments"` // the ways to pay the vendor has switched on
 }
 
 type Product struct {
@@ -120,14 +126,24 @@ type Ad struct {
 	Art        []AdArt    `json:"art"`
 	ShopID     *string    `json:"shopId"`
 	Category   *string    `json:"category"`
+	URL        *string    `json:"url"` // an outside business's website
 	StartsAt   *time.Time `json:"startsAt"`
 	EndsAt     *time.Time `json:"endsAt"`
+	Status     string     `json:"status"`
+	Weeks      *int       `json:"weeks"`
+	PriceMinor int64      `json:"priceMinor"` // KES; 0 is included in a plan
+	Paid       bool       `json:"paid"`
 }
 
 type Catalog struct {
 	Shops    []Shop    `json:"shops"`
 	Products []Product `json:"products"`
 	Ads      []Ad      `json:"ads"`
+
+	Plans    []Plan           `json:"plans"`
+	AdPrices map[string]int64 `json:"adPrices"` // KES a week, by placement
+	// Payments are the ways to pay Mezens itself, for plans and ads.
+	Payments []string `json:"payments"`
 }
 
 // text trims *s and checks its length.
@@ -278,8 +294,19 @@ func (a *Ad) Check() error {
 	); err != nil {
 		return err
 	}
-	if (a.ShopID == nil) == (a.Category == nil) {
-		return Problem("Link the ad to either a shop or a category.")
+	links := 0
+	for _, link := range []*string{a.ShopID, a.Category, a.URL} {
+		if link != nil {
+			links++
+		}
+	}
+	if links != 1 {
+		return Problem("Link the ad to one shop, category or website.")
+	}
+	if a.URL != nil {
+		if err := website(a.URL); err != nil {
+			return err
+		}
 	}
 	if a.Category != nil {
 		if err := oneOf("category", *a.Category, Categories); err != nil {

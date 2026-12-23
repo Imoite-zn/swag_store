@@ -4,29 +4,29 @@ import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
 import 'package:shoe_app/models/vendor.dart';
 
+class CartGroup {
+  CartGroup(this.vendor, this.currency);
+
+  final Vendor vendor;
+  final Currency currency;
+  final Map<Product, int> items = {};
+
+  int get subtotal =>
+      items.entries.fold(0, (sum, e) => sum + e.key.price * e.value);
+}
+
 /// One basket across many shops. Items that stop being for sale drop out.
 class Cart extends ChangeNotifier {
   Cart(this._marketplace) {
     _marketplace.addListener(notifyListeners);
   }
 
-  static const deliveryWindows = [
-    'Today, 4 to 6 pm',
-    'Tomorrow, 8 to 10 am',
-    'Tomorrow, 4 to 6 pm',
-  ];
-
   final Marketplace _marketplace;
   final Map<String, int> _quantities = {};
 
-  String deliveryArea = '';
-  String deliveryWindow = deliveryWindows[1];
-
-  void setDelivery({required String area, required String window}) {
-    deliveryArea = area.trim();
-    deliveryWindow = window;
-    notifyListeners();
-  }
+  /// Typed at checkout, and kept so that a second shop doesn't ask again.
+  ({String name, String phone, String email, String address}) contact =
+      (name: '', phone: '', email: '', address: '');
 
   int quantityOf(Product product) => _quantities[product.id] ?? 0;
 
@@ -45,12 +45,29 @@ class Cart extends ChangeNotifier {
       .where((p) => _quantities.containsKey(p.id))
       .toList();
 
-  Map<Vendor, List<Product>> get byVendor {
-    final groups = <Vendor, List<Product>>{};
+  /// What will be paid for together: one shop's products in one currency.
+  List<CartGroup> get groups {
+    final found = <(String, Currency), CartGroup>{};
     for (final p in _products) {
-      groups.putIfAbsent(_marketplace.vendorById(p.vendorId)!, () => []).add(p);
+      found.putIfAbsent(
+              (p.vendorId, p.currency),
+              () => CartGroup(
+                  _marketplace.vendorById(p.vendorId)!, p.currency)).items[p] =
+          quantityOf(p);
     }
-    return groups;
+    return found.values.toList();
+  }
+
+  CartGroup? group(String vendorId, Currency currency) => groups
+      .where((g) => g.vendor.id == vendorId && g.currency == currency)
+      .firstOrNull;
+
+  /// Empties one shop's part of the basket once it is paid for.
+  void clear(String vendorId, Currency currency) {
+    for (final p in group(vendorId, currency)?.items.keys ?? <Product>[]) {
+      _quantities.remove(p.id);
+    }
+    notifyListeners();
   }
 
   int get itemCount => _products.fold(0, (sum, p) => sum + quantityOf(p));

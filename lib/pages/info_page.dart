@@ -21,9 +21,15 @@ class InfoPage extends StatelessWidget {
           'it is renewed.'
     ),
     (
+      'You pay the shop directly',
+      'Your money goes to the shop’s own M-Pesa or Pesapal account. The shop '
+          'delivers your order and handles any refund.'
+    ),
+    (
       'Ads are always labelled',
-      'Paid banners and products say “Sponsored”. Only shops that meet the '
-          'organic standard can be advertised.'
+      'Paid banners and products say “Sponsored”. Shops pay for them too, and '
+          'some banners are for outside businesses. We check every banner, but '
+          'the organic standard covers only what is sold here.'
     ),
   ];
 

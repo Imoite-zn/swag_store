@@ -1,11 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shoe_app/components/ad_slots.dart';
 import 'package:shoe_app/main.dart';
+import 'package:shoe_app/models/ad_banner.dart';
+import 'package:shoe_app/models/business.dart';
+import 'package:shoe_app/models/cart.dart';
+import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/money.dart';
 import 'package:shoe_app/models/product.dart';
+import 'package:shoe_app/pages/advertise_page.dart';
+import 'package:shoe_app/pages/cart_page.dart';
+import 'package:shoe_app/pages/checkout_page.dart';
+import 'package:shoe_app/pages/delivery_page.dart';
+import 'package:shoe_app/pages/income_page.dart';
+import 'package:shoe_app/pages/orders_page.dart';
+import 'package:shoe_app/pages/payment_settings_page.dart';
+import 'package:shoe_app/pages/plan_page.dart';
+import 'package:shoe_app/pages/review_page.dart';
+import 'package:shoe_app/pages/sell_page.dart';
+import 'package:shoe_app/pages/shop_orders_page.dart';
+import 'package:shoe_app/theme/app_theme.dart';
 
 import 'fake_backend.dart';
+
+/// Gives the signed-in account an open shop on the top plan.
+void openMyShop(FakeBackend backend) => backend.shop = {
+      ...backend.shops.first,
+      'id': 'my-shop',
+      'email': 'me@example.com',
+      'plan': 'premier',
+      'planUntil': '2099-01-01',
+    };
 
 void main() {
   // The home page has a ticking countdown, so pumpAndSettle never settles.
@@ -16,15 +43,17 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester, Size size,
-      {FakeBackend? backend, double textScale = 1}) async {
+      {FakeBackend? backend,
+      double textScale = 1,
+      Marketplace? marketplace}) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await tester.pumpWidget(
-        MyApp(marketplace: (backend ?? FakeBackend()).marketplace()));
+    await tester.pumpWidget(MyApp(
+        marketplace: marketplace ?? (backend ?? FakeBackend()).marketplace()));
     await settle(tester);
   }
 
@@ -47,9 +76,84 @@ void main() {
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
       for (final route in [
         '/store', '/shops', '/cart', '/sell', '/review', '/info', //
-        '/settings', '/account',
+        '/settings', '/account', '/orders', '/advertise', '/income',
       ]) {
         navigator.pushNamed(route);
+        await settle(tester);
+        navigator.pop();
+        await settle(tester);
+      }
+    });
+  }
+
+  for (final (name, size, scale) in [
+    ('phone', const Size(360, 760), 1.0),
+    ('phone with large text', const Size(360, 760), 1.6),
+    ('desktop', const Size(1440, 1000), 1.0),
+  ]) {
+    testWidgets('checkout and shop pages lay out without overflow on $name',
+        (tester) async {
+      final backend = FakeBackend();
+      openMyShop(backend);
+      final farm = backend.shops.first;
+      final market = backend.marketplace();
+      await start(tester, size,
+          backend: backend, textScale: scale, marketplace: market);
+      await tester.runAsync(() async {
+        await market.signIn('me@example.com', 'right');
+        await market.bookAd(
+            AdBanner(
+                id: '',
+                placement: AdPlacement.hero,
+                advertiser: 'Savanna Yoga and Pilates Studio',
+                headline: 'Stretch out this January with us',
+                body: 'Your first class is free.',
+                cta: 'Book a class',
+                background: AppColors.leaf,
+                art: const [(ProductArt.tube, AppColors.citrus)],
+                website: Uri.parse('https://savanna.example'),
+                weeks: 2),
+            DateTime(2027));
+        final product =
+            market.liveProducts.firstWhere((p) => p.vendorId == farm['id']);
+        for (var i = 0; i < 2; i++) {
+          await market.placeOrder(
+              vendor: market.vendorById(farm['id'] as String)!,
+              items: {product: 2},
+              delivery: market.vendorById(farm['id'] as String)!.delivery.first,
+              name: 'Amina',
+              phone: '0712345678',
+              email: 'amina@example.com',
+              address: 'Ngong Road, second gate',
+              note: 'Call first',
+              total: 1234567);
+        }
+        await market.payForOrder('o1', PaymentMethod.mpesa, '0712345678');
+        backend.settle();
+      });
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.context
+          .read<Cart>()
+          .add(market.liveProducts.firstWhere((p) => p.vendorId == farm['id']));
+      for (final page in [
+        CheckoutPage(vendorId: farm['id'] as String, currency: Currency.kes),
+        const OrderPage(orderId: 'o0'),
+        const OrderPage(orderId: 'o1'),
+        const OrdersPage(),
+        const ShopOrdersPage(),
+        const PlanPage(),
+        const PaymentSettingsPage(),
+        const DeliveryPage(),
+        const AdvertisePage(),
+        const IncomePage(),
+        const ReviewPage(),
+        const SellPage(),
+        const CartPage(),
+      ]) {
+        navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+        await settle(tester);
+        expect(find.byType(page.runtimeType), findsOneWidget);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
         await settle(tester);
         navigator.pop();
         await settle(tester);
@@ -125,6 +229,63 @@ void main() {
     await approve();
     await tester.tap(find.text('Sell'));
     await settle(tester);
+    expect(find.text('Add product'), findsNothing,
+        reason: 'the stall is not paid for');
+
+    // Pay for a plan. The first try fails.
+    await tester.tap(find.text('Stall plan'));
+    await settle(tester);
+    await tester.tap(find.text('Choose Growth'));
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'M-Pesa number'), '0712345678');
+    await tester.tap(find.text('Pay KES 15,000'));
+    await settle(tester);
+    expect(find.textContaining('enter your M-Pesa PIN'), findsOneWidget);
+    backend.settle(paid: false);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.text('The payment was cancelled.'), findsOneWidget);
+    await tester.tap(find.text('Pay KES 15,000'));
+    await settle(tester);
+    backend.settle();
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.text('This is your plan.'), findsNothing);
+    expect(find.textContaining('Your plan runs until'), findsOneWidget);
+    await tester.tap(find.text('Sell'));
+    await settle(tester);
+
+    // Connect M-Pesa and set a delivery fee.
+    await tester.tap(find.text('Getting paid'));
+    await settle(tester);
+    await tester.tap(find.text('Connect M-Pesa'));
+    await settle(tester);
+    for (final f in [
+      'Till number', 'Store number', 'Consumer key', 'Consumer secret', //
+      'Passkey',
+    ]) {
+      await fill(f, '123456');
+    }
+    await tester.tap(find.text('Save and switch on'));
+    await settle(tester);
+    expect(find.text('On'), findsOneWidget);
+    await tester.tap(find.text('Sell'));
+    await settle(tester);
+    await tester.tap(find.text('Delivery'));
+    await settle(tester);
+    await tester.tap(find.text('Add delivery option'));
+    await settle(tester);
+    await fill('Name', 'Town rider');
+    await fill('Where and when', 'Same day');
+    await fill('Fee in KES', '250');
+    await tester.tap(find.text('Save option'));
+    await settle(tester);
+    expect(find.text('Town rider, KES 250'), findsOneWidget);
+    expect((backend.shop!['delivery'] as List).single['feeMinor'], 25000);
+    await tester.tap(find.text('Sell'));
+    await settle(tester);
+
     await tester.tap(find.text('Add product'));
     await settle(tester);
     await fill('Product name', 'Black beans');
@@ -153,14 +314,133 @@ void main() {
     expect(backend.mine.single['status'], 'approved');
   });
 
+  testWidgets('a shopper chooses delivery, pays and sees the order',
+      (tester) async {
+    final backend = FakeBackend();
+    await start(tester, const Size(1440, 1600), backend: backend);
+    await tester.tap(find.text('Shops'));
+    await settle(tester);
+    await tester.tap(find.text('Green Ridge Farm'));
+    await settle(tester);
+    await tester.tap(find.text('Rainbow kale'));
+    await settle(tester);
+    await tester.tap(find.text('Add to basket'));
+    await settle(tester);
+    await tester.tap(find.text('Basket'));
+    await settle(tester);
+    await tester.tap(find.textContaining('Check out KES'));
+    await settle(tester);
+
+    await tester.tap(find.text('Continue to payment'));
+    await settle(tester);
+    expect(find.text('Required'), findsNWidgets(3));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Amina');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Phone number'), '0712345678');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Delivery address'), 'Ngong Road');
+    final kale =
+        backend.products.firstWhere((p) => p['name'] == 'Rainbow kale');
+    final price = kale['priceMinor'] as int;
+    await tester.tap(find.text('Continue to payment'));
+    await settle(tester);
+    expect(backend.orders.single['totalMinor'], price + 30000);
+    expect(find.text('Pay for your order'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Pay KES'));
+    await settle(tester);
+    expect(backend.payments.single['phone'], '0712345678');
+    backend.settle();
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.text('Thank you, it’s paid'), findsOneWidget);
+    await tester.tap(find.text('Basket'));
+    await settle(tester);
+    expect(find.text('Your basket is empty'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open menu'));
+    await settle(tester);
+    await tester.tap(find.text('Your orders'));
+    await settle(tester);
+    expect(find.textContaining('SGH7KQ2X1M'), findsOneWidget);
+  });
+
+  testWidgets('a shop without payments or delivery cannot be ordered from',
+      (tester) async {
+    final backend = FakeBackend();
+    for (final s in backend.shops) {
+      s['payments'] = <Object>[];
+    }
+    await start(tester, const Size(1440, 1600), backend: backend);
+    await tester.tap(find.byIcon(Icons.add).first);
+    await settle(tester);
+    await tester.tap(find.text('Basket'));
+    await settle(tester);
+    expect(find.textContaining('doesn’t take online orders'), findsOneWidget);
+    expect(find.textContaining('Check out'), findsNothing);
+  });
+
+  testWidgets('an outside business books a banner, and pays once approved',
+      (tester) async {
+    final backend = FakeBackend();
+    await start(tester, const Size(1440, 2600), backend: backend);
+    await tester.tap(find.byTooltip('Open menu'));
+    await settle(tester);
+    await tester.tap(find.text('Advertise'));
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Email'), 'me@example.com');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+    for (final (label, value) in [
+      ('Business name', 'Savanna Yoga'),
+      ('Website the banner opens', 'http://savanna.example'),
+      ('Headline', 'Stretch out this January'),
+      ('One line about your offer', 'First class free.'),
+      ('Button text', 'Book a class'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextFormField, label), value);
+    }
+    await tester.tap(find.text('Send for approval'));
+    await settle(tester);
+    expect(find.textContaining('starts with https://'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Website the banner opens'),
+        'https://savanna.example');
+    await tester.tap(find.text('Send for approval'));
+    await settle(tester);
+    expect(backend.bookings.single['url'], 'https://savanna.example');
+    expect(find.text('We are checking it.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await settle(tester);
+    await tester.tap(find.text('Review desk'));
+    await settle(tester);
+    expect(find.text('Opens https://savanna.example'), findsOneWidget);
+    await tester.tap(find.text('Approve'));
+    await settle(tester);
+    expect(find.text('Record payment'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open menu'));
+    await settle(tester);
+    await tester.tap(find.text('Advertise'));
+    await settle(tester);
+    await tester.tap(find.text('Pay KES 3,000'));
+    await settle(tester);
+    await tester.tap(find.text('Pesapal'));
+    await settle(tester);
+    await tester.tap(find.text('Pay KES 3,000').last);
+    await settle(tester);
+    expect(find.text('Open Pesapal'), findsOneWidget);
+    backend.settle();
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(find.textContaining('Running until'), findsOneWidget);
+  });
+
   testWidgets('a vendor can switch the shop to another currency',
       (tester) async {
     final backend = FakeBackend();
-    backend.shop = {
-      ...backend.shops.first,
-      'id': 'my-shop',
-      'email': 'me@example.com'
-    };
+    openMyShop(backend);
     await start(tester, const Size(1440, 1600), backend: backend);
     await tester.tap(find.text('Sell'));
     await settle(tester);

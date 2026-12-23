@@ -28,8 +28,8 @@ void goTo(BuildContext context, String route) {
   }
 }
 
-/// The frame around every page: header, delivery picker, category strip on
-/// wide screens, bottom navigation on phones.
+/// The frame around every page: header, category strip on wide screens, bottom
+/// navigation on phones.
 class MarketScaffold extends StatelessWidget {
   const MarketScaffold({super.key, required this.slivers, this.route});
 
@@ -223,7 +223,6 @@ class _Header extends StatelessWidget {
                         const SizedBox(width: 20),
                         const Expanded(child: _SearchField()),
                         const SizedBox(width: 12),
-                        const _DeliveryButton(),
                         for (final d in _destinations.skip(2))
                           TextButton.icon(
                             style: TextButton.styleFrom(
@@ -256,9 +255,7 @@ class _Header extends StatelessWidget {
                           padding: EdgeInsets.symmetric(horizontal: 8),
                           child: _SearchField(),
                         ),
-                        const Align(
-                            alignment: Alignment.centerLeft,
-                            child: _DeliveryButton()),
+                        const SizedBox(height: 4),
                       ],
                     ),
             ),
@@ -328,90 +325,6 @@ class _SearchField extends StatelessWidget {
       );
 }
 
-class _DeliveryButton extends StatelessWidget {
-  const _DeliveryButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final cart = context.watch<Cart>();
-    final hasArea = cart.deliveryArea.isNotEmpty;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: isWide(context) ? 230 : 360),
-      child: TextButton.icon(
-        style: TextButton.styleFrom(
-            foregroundColor: Colors.white, iconColor: Colors.white),
-        onPressed: () => showDialog<void>(
-            context: context, builder: (_) => const _DeliveryDialog()),
-        icon: const Icon(Icons.location_on_outlined),
-        label: Text(
-          hasArea
-              ? '${cart.deliveryArea}: ${cart.deliveryWindow}'
-              : 'Set delivery area',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-class _DeliveryDialog extends StatefulWidget {
-  const _DeliveryDialog();
-
-  @override
-  State<_DeliveryDialog> createState() => _DeliveryDialogState();
-}
-
-class _DeliveryDialogState extends State<_DeliveryDialog> {
-  late final Cart _cart = context.read<Cart>();
-  late final _area = TextEditingController(text: _cart.deliveryArea);
-  late String _window = _cart.deliveryWindow;
-
-  @override
-  void dispose() {
-    _area.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Delivery'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _area,
-                decoration:
-                    const InputDecoration(labelText: 'Area or postcode'),
-              ),
-              const SizedBox(height: 12),
-              for (final w in Cart.deliveryWindows)
-                RadioListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(w),
-                  value: w,
-                  groupValue: _window,
-                  onChanged: (v) => setState(() => _window = v!),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              _cart.setDelivery(area: _area.text, window: _window);
-              Navigator.pop(context);
-            },
-            child: const Text('Save delivery'),
-          ),
-        ],
-      );
-}
-
 class _MarketDrawer extends StatelessWidget {
   const _MarketDrawer();
 
@@ -432,10 +345,14 @@ class _MarketDrawer extends StatelessWidget {
         child: ListView(
           children: [
             for (final d in _destinations) link(d.icon, d.label, d.route),
+            link(Icons.receipt_long_outlined, 'Your orders', '/orders'),
             const Divider(),
+            link(Icons.campaign_outlined, 'Advertise', '/advertise'),
             link(Icons.verified_outlined, 'Our organic standard', '/info'),
-            if (account?.isStaff ?? false)
+            if (account?.isStaff ?? false) ...[
               link(Icons.fact_check_outlined, 'Review desk', '/review'),
+              link(Icons.payments_outlined, 'Income and ads', '/income'),
+            ],
             link(Icons.settings_outlined, 'Settings', '/settings'),
             link(Icons.person_outline,
                 account == null ? 'Sign in' : 'Your account', '/account'),

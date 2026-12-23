@@ -7,22 +7,51 @@ import 'package:shoe_app/models/marketplace.dart';
 import 'package:shoe_app/pages/browse_page.dart';
 import 'package:shoe_app/pages/vendor_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void _openAd(BuildContext context, AdBanner ad) {
-  final vendorId = ad.vendorId;
-  if (vendorId != null) {
+  final AdBanner(:vendorId, :website) = ad;
+  if (website != null) {
+    launchUrl(website, mode: LaunchMode.externalApplication);
+  } else if (vendorId != null) {
     VendorPage.open(context, vendorId);
   } else {
     BrowsePage.open(context, category: ad.category);
   }
 }
 
+/// Whether a large ad of this width has space for its big headline.
+bool _roomy(double width) => width > 600;
+
+double _heroHeight(BuildContext context, double width) =>
+    (_roomy(width) ? 340 : 216) *
+    MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+
+/// How an ad will look, for people booking or checking it.
+class AdPreview extends StatelessWidget {
+  const AdPreview(this.ad, {super.key});
+
+  final AdBanner ad;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SizedBox(
+          height: _heroHeight(context, box.maxWidth),
+          child: AdTile(ad: ad, large: true, preview: true),
+        ),
+      );
+}
+
 /// One ad. Always carries a "Sponsored" label so it can't pass for editorial.
 class AdTile extends StatelessWidget {
-  const AdTile({super.key, required this.ad, this.large = false});
+  const AdTile(
+      {super.key, required this.ad, this.large = false, this.preview = false});
 
   final AdBanner ad;
   final bool large;
+
+  /// Shows the ad without opening anything when it's tapped.
+  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +63,9 @@ class AdTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openAd(context, ad),
+        onTap: preview ? null : () => _openAd(context, ad),
         child: LayoutBuilder(builder: (context, box) {
-          final roomy = large && box.maxWidth > 560;
+          final roomy = large && _roomy(box.maxWidth);
           final art = roomy ? ad.art : ad.art.take(1).toList();
           return Padding(
             padding: EdgeInsets.all(roomy ? 32 : (large ? 18 : 14)),
@@ -131,7 +160,7 @@ class _HeroAdsState extends State<HeroAds> {
 
     final wide = isWide(context);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-    final heroHeight = (wide ? 340.0 : 216.0) * scale;
+    final heroHeight = _heroHeight(context, MediaQuery.sizeOf(context).width);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final hero = heroes.isEmpty
@@ -235,7 +264,7 @@ class InlineAd extends StatelessWidget {
     if (ad == null) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     return SizedBox(
-        height: (isWide(context) ? 240 : 200) * scale,
+        height: (_roomy(MediaQuery.sizeOf(context).width) ? 270 : 200) * scale,
         child: AdTile(ad: ad, large: true));
   }
 }

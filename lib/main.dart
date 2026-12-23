@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/models/cart.dart';
 import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/pages/advertise_page.dart';
 import 'package:shoe_app/pages/browse_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
 import 'package:shoe_app/pages/home_page.dart';
+import 'package:shoe_app/pages/income_page.dart';
 import 'package:shoe_app/pages/info_page.dart';
+import 'package:shoe_app/pages/orders_page.dart';
 import 'package:shoe_app/pages/account_page.dart';
 import 'package:shoe_app/pages/review_page.dart';
 import 'package:shoe_app/pages/sell_page.dart';
@@ -45,6 +48,9 @@ class MyApp extends StatelessWidget {
           '/review': (context) => const ReviewPage(),
           '/info': (context) => const InfoPage(),
           '/settings': (context) => const SettingsPage(),
+          '/orders': (context) => const OrdersPage(),
+          '/advertise': (context) => const AdvertisePage(),
+          '/income': (context) => const IncomePage(),
           '/account': (context) => const AccountPage(),
         },
       ),
