@@ -1,0 +1,54 @@
+# Runs Mezens on Render: the API, its database and the web app.
+# See "Put it on Render" in README.md. Never put a secret in this file.
+databases:
+  - name: mezens-db
+    region: frankfurt # the closest to Kenya; can't be changed later
+    plan: 0.1c-256mb
+    diskSizeGB: 5 # can grow later, but not shrink
+    postgresMajorVersion: "17"
+    ipAllowList: [] # only our own services can connect
+
+services:
+  - type: web
+    name: mezens-api
+    runtime: docker
+    region: frankfurt
+    # The free plan can't send emails, and sleeps when payments need checking.
+    plan: starter
+    branch: commerce
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildFilter:
+      paths: [backend/**]
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mezens-db
+          property: connectionString
+      - key: APP_URL
+        fromService:
+          type: web
+          name: mezens
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: PAYMENTS_KEY
+        generateValue: true
+      - key: PAYMENTS_LIVE
+        value: "false" # "true" takes real money
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP # set by Cloudflare, in front of Render
+
+  - type: web
+    name: mezens
+    runtime: static
+    branch: commerce
+    buildCommand: bash tool/build_web.sh
+    staticPublishPath: ./build/web
+    buildFilter:
+      ignoredPaths: [backend/**, "**/*.md"]
+    envVars:
+      - key: API_URL
+        fromService:
+          type: web
+          name: mezens-api
+          envVarKey: RENDER_EXTERNAL_URL

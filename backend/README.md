@@ -26,7 +26,8 @@ The database tables are created and updated at startup.
 | `TIME_ZONE` | `Africa/Nairobi` | Certificates expire at midnight here |
 | `ALLOWED_ORIGINS` | `*` | Websites that may call the API, separated by commas |
 | `TRUST_PROXY` | off | Set to `true` only behind a proxy that sets `X-Forwarded-For` |
-| `PUBLIC_URL` | none | This API's own `https://` address, which Safaricom and Pesapal call. Needed for payments |
+| `CLIENT_IP_HEADER` | none | A header holding the visitor's address, such as `CF-Connecting-IP`. Set it only behind a proxy that always overwrites that header |
+| `PUBLIC_URL` | Render's address | This API's own `https://` address, which Safaricom and Pesapal call. Needed for payments. On Render it is found automatically |
 | `PAYMENTS_KEY` | none | Encrypts vendors' payment keys. Make one with `openssl rand -base64 32`. Needed for payments |
 | `PAYMENTS_LIVE` | off | Set to `true` to take real money. Otherwise the providers' test systems are used |
 | `MPESA_SHORTCODE`, `MPESA_TILL`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY` | none | Mezens's own M-Pesa, for stall plans and ads. Leave out `MPESA_TILL` for a paybill |
@@ -57,7 +58,7 @@ Demo shops have no payment keys, so to try a checkout, connect test keys from
 [Pesapal](https://developer.pesapal.com) to a shop of your own.
 
 Serve it over HTTPS in production: put it behind a proxy or host that handles
-certificates.
+certificates. The main README explains how to put it on Render.
 
 ## Test it
 

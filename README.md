@@ -21,6 +21,32 @@ flutter build web --dart-define=API_URL=https://api.example.com
 
 Run the app's tests with `flutter test`.
 
+## Put it on Render
+
+[`render.yaml`](render.yaml) describes the API, its database and the web app.
+
+1. In Render, choose **New > Blueprint**, pick this repository and the
+   `commerce` branch, check the prices shown, and apply.
+2. Open the `mezens` site and create your account.
+3. In the `mezens-api` service, open **Shell** and run
+   `/api make-staff you@example.com`. For demo shops, run `/api seed`.
+4. Under the same service's **Environment**, add your email provider's
+   `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM`, then Mezens's own
+   M-Pesa and Pesapal keys. The [backend README](backend/README.md) explains
+   each. Port 25 is blocked there; the default, 587, works.
+5. Copy `PAYMENTS_KEY` from there to somewhere safe. Without it, vendors' saved
+   payment keys can't be read.
+
+Payments use the providers' test systems. To take real money, replace the test
+keys with live ones and change `PAYMENTS_LIVE` to `"true"` in `render.yaml`.
+
+To use your own domain, add it in Render, then replace `fromService` with
+`value: https://...` for `APP_URL` (the site) and `API_URL` (the API), and add
+`PUBLIC_URL` (the API) to `mezens-api`.
+
+Pushing to `commerce` updates the live site. After a merge, change `branch` in
+`render.yaml` to `main`.
+
 ## How selling works
 
 1. A vendor signs up, confirms their email address and applies from **Sell** with their organic certificate.

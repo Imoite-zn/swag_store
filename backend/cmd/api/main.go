@@ -83,6 +83,9 @@ func run(ctx context.Context, args []string) error {
 // payments reads the payment settings. With none set, checkout is off.
 func payments(opts *api.Options) error {
 	publicURL, key := os.Getenv("PUBLIC_URL"), os.Getenv("PAYMENTS_KEY")
+	if publicURL == "" && key != "" {
+		publicURL = os.Getenv("RENDER_EXTERNAL_URL") // Render sets this itself
+	}
 	if publicURL == "" && key == "" {
 		slog.Warn("online payments are off: set PUBLIC_URL and PAYMENTS_KEY to switch them on")
 		return nil
@@ -154,6 +157,7 @@ func serve(ctx context.Context, st *store.Store) error {
 	opts := api.Options{
 		AllowedOrigins: strings.Split(env("ALLOWED_ORIGINS", "*"), ","),
 		TrustProxy:     os.Getenv("TRUST_PROXY") == "true",
+		ClientIPHeader: os.Getenv("CLIENT_IP_HEADER"),
 	}
 	if err := payments(&opts); err != nil {
 		return err

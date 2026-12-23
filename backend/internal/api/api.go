@@ -36,6 +36,10 @@ type Options struct {
 	// TrustProxy reads the caller's address from X-Forwarded-For. Turn it on
 	// only behind a proxy that sets that header.
 	TrustProxy bool
+	// ClientIPHeader names a header that holds only the caller's address, such
+	// as CF-Connecting-IP. It is used first. Set it only when every request
+	// passes a proxy that overwrites that header.
+	ClientIPHeader string
 
 	// Payments takes money. Without it, checkout is switched off.
 	Payments *pay.Client
@@ -270,6 +274,11 @@ func (s *Server) staffOnly(h userHandler) handler {
 }
 
 func (s *Server) callerIP(r *http.Request) string {
+	if name := s.opts.ClientIPHeader; name != "" {
+		if ip := strings.TrimSpace(r.Header.Get(name)); ip != "" {
+			return ip
+		}
+	}
 	if s.opts.TrustProxy {
 		// The last entry is the one our own proxy added; earlier ones can be
 		// made up by the caller.
