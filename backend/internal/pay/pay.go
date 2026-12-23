@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/imoite-zn/swag_store/backend/internal/market"
 )
 
 const (
@@ -169,18 +171,9 @@ func (c *Client) send(ctx context.Context, method, address string, header http.H
 
 func bearer(t string) http.Header { return http.Header{"Authorization": {"Bearer " + t}} }
 
-// decimals is how many digits a currency has after the point. Keep it in step
-// with lib/models/money.dart.
-func decimals(currency string) int {
-	if currency == "UGX" || currency == "RWF" {
-		return 0
-	}
-	return 2
-}
-
 // major writes an amount in whole units, such as 1250.50.
 func major(minor int64, currency string) json.Number {
-	if decimals(currency) == 0 {
+	if market.Decimals(currency) == 0 {
 		return json.Number(fmt.Sprint(minor))
 	}
 	return json.Number(fmt.Sprintf("%d.%02d", minor/100, minor%100))

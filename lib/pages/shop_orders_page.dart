@@ -4,6 +4,7 @@ import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/loader.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
 import 'package:shoe_app/components/order_card.dart';
+import 'package:shoe_app/components/sign_in_form.dart';
 import 'package:shoe_app/models/business.dart';
 import 'package:shoe_app/models/marketplace.dart';
 
@@ -16,7 +17,17 @@ class ShopOrdersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final market = context.read<Marketplace>();
+    final market = context.watch<Marketplace>();
+    if (market.account == null) {
+      // Emails about new orders link straight here.
+      return MarketScaffold(slivers: [
+        PageSliver.box(
+          bottom: 40,
+          child: const SignInForm(
+              title: 'Orders', reason: 'Sign in to see your shop’s orders.'),
+        ),
+      ]);
+    }
     return MarketScaffold(
       slivers: [
         PageSliver.box(
@@ -24,7 +35,9 @@ class ShopOrdersPage extends StatelessWidget {
           child: NarrowColumn(children: [
             Text('Orders', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
-            const Text('Orders appear here once they are paid for.',
+            const Text(
+                'Orders appear here once they are paid for. We also email you '
+                'about each one.',
                 style: TextStyle(fontSize: 16)),
             const SizedBox(height: 20),
             Loader(

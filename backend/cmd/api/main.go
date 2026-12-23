@@ -20,6 +20,7 @@ import (
 	_ "time/tzdata" // so TIME_ZONE works in images without zone files
 
 	"github.com/imoite-zn/swag_store/backend/internal/api"
+	"github.com/imoite-zn/swag_store/backend/internal/mail"
 	"github.com/imoite-zn/swag_store/backend/internal/market"
 	"github.com/imoite-zn/swag_store/backend/internal/pay"
 	"github.com/imoite-zn/swag_store/backend/internal/store"
@@ -120,6 +121,35 @@ func payments(opts *api.Options) error {
 	return nil
 }
 
+// mailer reads the email settings. With none set, no emails are sent.
+func mailer() (mail.Sender, error) {
+	host, from := os.Getenv("SMTP_HOST"), os.Getenv("MAIL_FROM")
+	if host == "" && from == "" {
+		slog.Warn("emails are off: set SMTP_HOST and MAIL_FROM to switch them on")
+		return nil, nil
+	}
+	if host == "" || from == "" {
+		return nil, errors.New("set both SMTP_HOST and MAIL_FROM, or neither")
+	}
+	sender, err := mail.NewSMTP(host, env("SMTP_PORT", "587"), os.Getenv("SMTP_USERNAME"), os.Getenv("SMTP_PASSWORD"), from)
+	if err != nil {
+		return nil, fmt.Errorf("MAIL_FROM: %w", err)
+	}
+	return sender, nil
+}
+
+// every runs work again and again until ctx ends.
+func every(ctx context.Context, gap time.Duration, work func()) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(gap):
+			work()
+		}
+	}
+}
+
 func serve(ctx context.Context, st *store.Store) error {
 	opts := api.Options{
 		AllowedOrigins: strings.Split(env("ALLOWED_ORIGINS", "*"), ","),
@@ -129,16 +159,15 @@ func serve(ctx context.Context, st *store.Store) error {
 		return err
 	}
 	handler := api.New(st, opts)
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(time.Minute):
-				handler.CheckPayments(ctx)
-			}
-		}
-	}()
+	go every(ctx, time.Minute, func() { handler.CheckPayments(ctx) })
+	sender, err := mailer()
+	if err != nil {
+		return err
+	}
+	if sender != nil {
+		appURL := os.Getenv("APP_URL")
+		go every(ctx, 15*time.Second, func() { mail.SendOrders(ctx, st, sender, appURL) })
+	}
 	server := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
 		Handler:           handler,

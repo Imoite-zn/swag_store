@@ -62,6 +62,10 @@ the vendor's own keys. Mezens never holds that money, so refunds also come from
 the vendor. Stall plans and banners are paid to Mezens's own accounts. The
 backend README explains the settings.
 
+Shops get an email when an order is paid for, with what to prepare, the
+customer's contact details and where to deliver. They can change the address it
+goes to under **Sell**.
+
 ## Currency
 
 Prices are in Kenyan shillings (KES) by default. A vendor can choose another
@@ -78,7 +82,6 @@ paid for, and can take any down under **Income and ads**.
 
 ## Not built yet
 
-- Email: order notices, address confirmation and password reset. For now vendors
-  see new orders only when they open **Orders**.
+- Emails to shoppers, email address confirmation and password reset
 - Product photo uploads (vendors choose built-in illustrations)
 - Reminders before a stall plan runs out

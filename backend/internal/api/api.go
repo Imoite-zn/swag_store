@@ -441,15 +441,28 @@ func (s *Server) applyForShop(w http.ResponseWriter, r *http.Request, u store.Us
 
 func (s *Server) updateShop(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var body struct {
-		Currency string `json:"currency"`
+		Currency *string `json:"currency"`
+		Email    *string `json:"email"` // where order emails go
 	}
 	if err := read(r, &body); err != nil {
 		return err
 	}
-	if err := market.ValidCurrency(body.Currency); err != nil {
-		return err
+	if body.Currency == nil && body.Email == nil {
+		return market.Problem("There is nothing to change.")
 	}
-	if err := orMissing(s.store.SetCurrency(r.Context(), u.ID, body.Currency)); err != nil {
+	if body.Currency != nil {
+		if err := market.ValidCurrency(*body.Currency); err != nil {
+			return err
+		}
+	}
+	if body.Email != nil {
+		email, err := market.NormalizeEmail(*body.Email)
+		if err != nil {
+			return err
+		}
+		body.Email = &email
+	}
+	if err := orMissing(s.store.UpdateShop(r.Context(), u.ID, body.Currency, body.Email)); err != nil {
 		return err
 	}
 	return done(w)

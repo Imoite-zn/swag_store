@@ -13,6 +13,7 @@ import 'package:shoe_app/pages/account_page.dart';
 import 'package:shoe_app/pages/review_page.dart';
 import 'package:shoe_app/pages/sell_page.dart';
 import 'package:shoe_app/pages/settings_page.dart';
+import 'package:shoe_app/pages/shop_orders_page.dart';
 import 'package:shoe_app/pages/shops_page.dart';
 import 'package:shoe_app/theme/app_theme.dart';
 
@@ -45,6 +46,7 @@ class MyApp extends StatelessWidget {
           '/shops': (context) => const ShopsPage(),
           '/cart': (context) => const CartPage(),
           '/sell': (context) => const SellPage(),
+          '/sell/orders': (context) => const ShopOrdersPage(),
           '/review': (context) => const ReviewPage(),
           '/info': (context) => const InfoPage(),
           '/settings': (context) => const SettingsPage(),

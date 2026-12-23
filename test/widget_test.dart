@@ -77,6 +77,7 @@ void main() {
       for (final route in [
         '/store', '/shops', '/cart', '/sell', '/review', '/info', //
         '/settings', '/account', '/orders', '/advertise', '/income',
+        '/sell/orders',
       ]) {
         navigator.pushNamed(route);
         await settle(tester);
@@ -455,6 +456,31 @@ void main() {
     await tester.tap(find.text('Add product'));
     await settle(tester);
     expect(find.text('Price in USD'), findsOneWidget);
+  });
+
+  testWidgets('a vendor changes where order emails go, and opens their link',
+      (tester) async {
+    final backend = FakeBackend();
+    openMyShop(backend);
+    await start(tester, const Size(1440, 1600), backend: backend);
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .pushNamed('/sell/orders');
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+    expect(find.text('No orders yet.'), findsOneWidget);
+
+    await tester.tap(find.text('Sell'));
+    await settle(tester);
+    await tester.tap(find.text('Order emails'));
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Email'), 'orders@example.com');
+    await tester.tap(find.text('Save email'));
+    await settle(tester);
+    expect(find.text('Sent to orders@example.com'), findsOneWidget);
   });
 
   testWidgets('says when the store cannot be reached, and recovers',

@@ -406,7 +406,9 @@ func (s *Store) CompletePayment(ctx context.Context, id, receipt string) error {
 		case err != nil:
 			return err
 		case orderID != nil:
-			_, err = tx.Exec(ctx, `UPDATE orders SET status = 'paid', paid_at = $2 WHERE id = $1 AND status = 'unpaid'`, *orderID, s.now())
+			_, err = tx.Exec(ctx, `
+				WITH newly AS (UPDATE orders SET status = 'paid', paid_at = $2 WHERE id = $1 AND status = 'unpaid' RETURNING id)
+				INSERT INTO order_emails (order_id, created_at, next_try) SELECT id, $2, $2 FROM newly`, *orderID, s.now())
 		case adID != nil:
 			if err = s.startAd(ctx, tx, *adID); errors.Is(err, ErrNotFound) {
 				err = nil // paid for twice; staff see both payments

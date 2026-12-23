@@ -354,6 +354,10 @@ class Marketplace extends ChangeNotifier {
   Future<String?> setCurrency(Currency currency) =>
       _change('PATCH', '/v1/shop', {'currency': currency.code});
 
+  /// Sets where emails about new orders go.
+  Future<String?> setShopEmail(String email) =>
+      _change('PATCH', '/v1/shop', {'email': email});
+
   Future<String?> submitProduct({
     required String name,
     required String description,

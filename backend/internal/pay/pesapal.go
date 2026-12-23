@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/imoite-zn/swag_store/backend/internal/market"
 )
 
 // PesapalKeys belong to one Pesapal merchant account.
@@ -127,7 +129,7 @@ func (c *Client) CheckPesapal(ctx context.Context, k PesapalKeys, ch Charge, ref
 	switch *reply.StatusCode {
 	case 1:
 		paid, err := reply.Amount.Float64()
-		scale := math.Pow10(decimals(ch.Currency))
+		scale := math.Pow10(market.Decimals(ch.Currency))
 		if err != nil || int64(math.Round(paid*scale)) != ch.AmountMinor || reply.Currency != ch.Currency || reply.Reference != ch.ID {
 			return Result{}, fmt.Errorf("pesapal reports %s %s for %s, which doesn't match the payment",
 				reply.Currency, reply.Amount, reply.Reference)

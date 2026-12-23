@@ -31,10 +31,18 @@ The database tables are created and updated at startup.
 | `PAYMENTS_LIVE` | off | Set to `true` to take real money. Otherwise the providers' test systems are used |
 | `MPESA_SHORTCODE`, `MPESA_TILL`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY` | none | Mezens's own M-Pesa, for stall plans and ads. Leave out `MPESA_TILL` for a paybill |
 | `PESAPAL_CONSUMER_KEY`, `PESAPAL_CONSUMER_SECRET` | none | Mezens's own Pesapal, for the same |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | port `587` | Your email provider's SMTP server. The connection is always encrypted |
+| `MAIL_FROM` | none | Who emails come from, such as `Mezens <orders@example.com>`. Use a domain your provider has verified |
+| `APP_URL` | none | The web app's address, for the link in emails |
 
 Without `PUBLIC_URL` and `PAYMENTS_KEY`, all online payment is off. Keep
 `PAYMENTS_KEY` safe and backed up: if it is lost, every vendor has to enter
 their keys again. Never commit any of these.
+
+Shops get an email for each order once it is paid for, at the shop's contact
+address. Without `SMTP_HOST` and `MAIL_FROM` none are sent. If the mail server
+fails, the email is tried again, less and less often, for 48 hours. Rows in
+`order_emails` without a `sent_at` are the ones that haven't gone out.
 
 Demo shops have no payment keys, so to try a checkout, connect test keys from
 [Daraja](https://developer.safaricom.co.ke) or
@@ -66,7 +74,7 @@ in the currency's smallest unit: `125000` is KES 1,250.
 | `POST /v1/auth/logout` | signed in | |
 | `GET /v1/me` | signed in | Account, shop and its products |
 | `PUT /v1/shop` | signed in | Apply, or apply again after a refusal or expiry |
-| `PATCH /v1/shop` | owner | `{currency}` for new products |
+| `PATCH /v1/shop` | owner | `{currency}` for new products, `{email}` for order emails |
 | `POST /v1/shop/products` | owner | Sends a product for review |
 | `PATCH`, `DELETE /v1/shop/products/{id}` | owner | `{sponsored}` promotes it, within the plan's limit |
 | `PUT /v1/shop/delivery` | owner | Replaces the delivery options |

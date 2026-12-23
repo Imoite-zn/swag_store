@@ -336,6 +336,8 @@ class _Dashboard extends StatelessWidget {
                         : vendor.delivery.map((d) => d.name).join(', '),
                     vendor.delivery.isNotEmpty,
                     DeliveryPage.open),
+                setting(Icons.mail_outline, 'Order emails',
+                    'Sent to ${vendor.email}', true, _changeEmail),
               ],
             ),
           ),
@@ -423,6 +425,9 @@ class _Dashboard extends StatelessWidget {
     }
   }
 
+  void _changeEmail(BuildContext context) => showDialog<void>(
+      context: context, builder: (_) => _EmailDialog(email: vendor.email));
+
   /// Reports a problem with a change made straight from the dashboard.
   static Future<void> _show(BuildContext context, Future<String?> work) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -431,6 +436,66 @@ class _Dashboard extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(problem)));
     }
   }
+}
+
+class _EmailDialog extends StatefulWidget {
+  const _EmailDialog({required this.email});
+
+  final String email;
+
+  @override
+  State<_EmailDialog> createState() => _EmailDialogState();
+}
+
+class _EmailDialogState extends State<_EmailDialog> {
+  late final _email = TextEditingController(text: widget.email);
+  String? _problem;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final problem = await context.read<Marketplace>().setShopEmail(_email.text);
+    if (!mounted) return;
+    if (problem == null) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _problem = problem);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Order emails'),
+        scrollable: true,
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('We email this address each time an order is paid '
+                  'for. It is also how we contact your shop.'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              if (_problem != null) ProblemText(_problem!),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          AsyncButton(onPressed: _save, label: 'Save email'),
+        ],
+      );
 }
 
 class StatusTag extends StatelessWidget {

@@ -349,12 +349,6 @@ func (s *Store) ApplyForShop(ctx context.Context, userID string, v market.Shop) 
 	return err
 }
 
-// SetCurrency changes the currency new listings start with. Existing products
-// keep the currency they were priced in.
-func (s *Store) SetCurrency(ctx context.Context, userID, currency string) error {
-	return changed(s.db.Exec(ctx, `UPDATE shops SET currency = $2 WHERE owner_id = $1`, userID, currency))
-}
-
 func (s *Store) ProductsOf(ctx context.Context, userID string) ([]market.Product, error) {
 	return list(ctx, s.db, scanProduct,
 		`SELECT `+productColumns+` FROM products p JOIN shops s ON s.id = p.shop_id
