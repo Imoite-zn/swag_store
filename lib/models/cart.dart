@@ -1,64 +1,70 @@
 import 'package:flutter/material.dart';
-import 'package:shoe_app/models/shoe.dart';
+import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/models/product.dart';
+import 'package:shoe_app/models/vendor.dart';
 
-class Cart extends ChangeNotifier{
-  //list of shoes
-  List<Shoe> shoeShop = [
-    Shoe(
-      name: 'cortez', 
-      price: '235', 
-      imagePath: 'lib/images/cortez.png', 
-      description: 'Light on the feet for anywear',
-      ),
-    Shoe(
-      name: 'Air Max +', 
-      price: '260', 
-      imagePath: 'lib/images/nair+.png', 
-      description: 'Advanced running shoes for the fearless',
-      ),
-    Shoe(
-      name: 'Z Vomero', 
-      price: '190', 
-      imagePath: 'lib/images/zoom_vomero.png', 
-      description: 'Swift track runners',
-      ),
-    Shoe(
-      name:'Air F1', 
-      price: '100', 
-      description: 'Casual street', 
-      imagePath: 'lib/images/af1.png'
-      ),
-    Shoe(
-      name: '95s', 
-      price: '200', 
-      imagePath: 'lib/images/Am95.png', 
-      description: 'Inspired by the best for the basketball enthusiasts',
-      ),
-      
+/// One basket across many shops. Items that stop being for sale drop out.
+class Cart extends ChangeNotifier {
+  Cart(this._marketplace) {
+    _marketplace.addListener(notifyListeners);
+  }
+
+  static const deliveryWindows = [
+    'Today, 4 to 6 pm',
+    'Tomorrow, 8 to 10 am',
+    'Tomorrow, 4 to 6 pm',
   ];
 
-  //list of items in user cart
-  List<Shoe> userCart = [];
+  final Marketplace _marketplace;
+  final Map<String, int> _quantities = {};
 
-  // get list of items for sale
-  List<Shoe> getShoeList() {
-    return shoeShop;
-  }
+  String deliveryArea = '';
+  String deliveryWindow = deliveryWindows[1];
 
-  //get cart
-  List<Shoe> getUserCart() {
-    return userCart;
-  }
-
-  //add cart
-  void addItemToCart(Shoe shoe) {
-    userCart.add(shoe);
+  void setDelivery({required String area, required String window}) {
+    deliveryArea = area.trim();
+    deliveryWindow = window;
     notifyListeners();
   }
 
-  //remove cart items
-  void removeItemFromCart(Shoe shoe){
-    userCart.remove(shoe);
+  int quantityOf(Product product) => _quantities[product.id] ?? 0;
+
+  void add(Product product) => setQuantity(product, quantityOf(product) + 1);
+
+  void setQuantity(Product product, int quantity) {
+    if (quantity <= 0) {
+      _quantities.remove(product.id);
+    } else {
+      _quantities[product.id] = quantity;
+    }
     notifyListeners();
+  }
+
+  List<Product> get _products => _marketplace.liveProducts
+      .where((p) => _quantities.containsKey(p.id))
+      .toList();
+
+  Map<Vendor, List<Product>> get byVendor {
+    final groups = <Vendor, List<Product>>{};
+    for (final p in _products) {
+      groups.putIfAbsent(_marketplace.vendorById(p.vendorId)!, () => []).add(p);
+    }
+    return groups;
+  }
+
+  int get itemCount => _products.fold(0, (sum, p) => sum + quantityOf(p));
+
+  double get subtotal =>
+      _products.fold(0, (sum, p) => sum + p.price * quantityOf(p));
+
+  double get savings => _products.fold(
+      0,
+      (sum, p) =>
+          sum + (p.onDeal ? (p.oldPrice! - p.price) * quantityOf(p) : 0));
+
+  @override
+  void dispose() {
+    _marketplace.removeListener(notifyListeners);
+    super.dispose();
   }
 }

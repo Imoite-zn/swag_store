@@ -1,16 +1,37 @@
-# shoe_app
+# Swag Organics
 
-A new Flutter project.
+A Flutter marketplace where independent vendors open shops and sell certified
+organic products. Runs on web, Android, iOS and desktop.
 
-## Getting Started
+```
+flutter pub get
+flutter run -d chrome
+flutter test
+```
 
-This project is a starting point for a Flutter application.
+## How selling works
 
-A few resources to get you started if this is your first Flutter project:
+1. A vendor applies from **Sell** with their organic certificate.
+2. A reviewer approves the shop at the **Review desk** (in the menu).
+3. The vendor adds products. Prohibited synthetic ingredients are refused
+   automatically (`lib/services/organic_policy.dart`).
+4. A reviewer approves each product, and it goes on sale.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+If a certificate expires, the shop, its products and its ads are hidden.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Home page ads
+
+Ads are `AdBanner` records with a placement: `hero` (rotating), `side` (beside
+the hero) or `inline` (full width between sections). Each can have start and end
+dates. Slots with no running ad disappear. Every ad is labelled "Sponsored".
+
+## Not built yet
+
+- **Backend.** Shops, products and ads live in memory (`Marketplace`) and reset
+  when the app restarts. The starting content in `lib/data/demo_data.dart` is
+  invented.
+- **Accounts.** Anyone can open the review desk. Put it behind a staff sign-in
+  before launch.
+- **Checkout, payments and vendor payouts.**
+- **Product photos.** Vendors choose from built-in illustrations.
+- **Ad booking.** Ads are set in code.

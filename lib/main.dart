@@ -1,38 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/models/cart.dart';
-import 'package:shoe_app/pages/all_merch_page.dart';
+import 'package:shoe_app/models/marketplace.dart';
+import 'package:shoe_app/pages/browse_page.dart';
+import 'package:shoe_app/pages/cart_page.dart';
 import 'package:shoe_app/pages/home_page.dart';
 import 'package:shoe_app/pages/info_page.dart';
-import 'package:shoe_app/pages/intro_page.dart';
 import 'package:shoe_app/pages/logout_page.dart';
+import 'package:shoe_app/pages/review_page.dart';
+import 'package:shoe_app/pages/sell_page.dart';
 import 'package:shoe_app/pages/settings_page.dart';
+import 'package:shoe_app/pages/shops_page.dart';
+import 'package:shoe_app/theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.marketplace});
 
+  /// Supplied by tests; the app creates its own.
+  final Marketplace? marketplace;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => Cart(),
-      builder: (context, child) => MaterialApp(
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => marketplace ?? Marketplace()),
+        ChangeNotifierProvider(
+            create: (context) => Cart(context.read<Marketplace>())),
+      ],
+      child: MaterialApp(
+        title: appName,
         debugShowCheckedModeBanner: false,
-        initialRoute: '/',
+        theme: buildTheme(),
         routes: {
-          '/': (context) => const IntroPage(),
-          '/home': (context) => const HomePage(),
+          '/': (context) => const HomePage(),
+          '/store': (context) => const BrowsePage(),
+          '/shops': (context) => const ShopsPage(),
+          '/cart': (context) => const CartPage(),
+          '/sell': (context) => const SellPage(),
+          '/review': (context) => const ReviewPage(),
           '/info': (context) => const InfoPage(),
-          '/logout': (context) => const LogoutPage(),
           '/settings': (context) => const SettingsPage(),
-          '/store': (context) => const AllMerchPage(),
+          '/logout': (context) => const LogoutPage(),
         },
-        // home: IntroPage(),
-      )
+      ),
     );
   }
 }
