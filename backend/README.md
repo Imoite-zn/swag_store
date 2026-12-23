@@ -10,6 +10,9 @@ docker compose run --rm api seed                          # optional demo shops
 docker compose run --rm api make-staff you@example.com    # after signing up in the app
 ```
 
+From your computer, that database is at `localhost:5433`. If the port is taken,
+set `DB_PORT` to another one.
+
 Or without Docker, with your own PostgreSQL (13 or newer):
 
 ```
@@ -63,7 +66,7 @@ certificates. The main README explains how to put it on Render.
 ## Test it
 
 ```
-TEST_DATABASE_URL=postgres://mezens:mezens@localhost:5432/mezens go test ./...
+TEST_DATABASE_URL=postgres://mezens:mezens@localhost:5433/mezens go test ./...
 ```
 
 Each test uses its own temporary schema. Without the variable, API tests are

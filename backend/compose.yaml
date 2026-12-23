@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: mezens
       POSTGRES_PASSWORD: mezens
       POSTGRES_DB: mezens
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"] # not 5432, which other databases often use
     volumes: ["db:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "mezens"]
