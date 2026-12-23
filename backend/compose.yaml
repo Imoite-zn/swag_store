@@ -1,0 +1,43 @@
+# For development. The database password is not a secret; choose a real one
+# before running this anywhere others can reach.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mezens
+      POSTGRES_PASSWORD: mezens
+      POSTGRES_DB: mezens
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mezens"]
+      interval: 2s
+      retries: 30
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://mezens:mezens@db:5432/mezens
+      # Payments are off until these are set in your shell or a .env file.
+      PUBLIC_URL:
+      PAYMENTS_KEY:
+      PAYMENTS_LIVE:
+      MPESA_SHORTCODE:
+      MPESA_TILL:
+      MPESA_CONSUMER_KEY:
+      MPESA_CONSUMER_SECRET:
+      MPESA_PASSKEY:
+      PESAPAL_CONSUMER_KEY:
+      PESAPAL_CONSUMER_SECRET:
+      # So are emails.
+      APP_URL:
+      MAIL_FROM:
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_USERNAME:
+      SMTP_PASSWORD:
+    ports: ["8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  db:

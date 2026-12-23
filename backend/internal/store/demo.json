@@ -1,0 +1,712 @@
+{
+ "shops": [
+  {
+   "id": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "name": "Green Ridge Farm",
+   "tagline": "Picked the morning we deliver",
+   "location": "Highland valley",
+   "color": "#3F7D20",
+   "currency": "KES",
+   "certificate": {
+    "body": "EU Organic",
+    "number": "DEMO-GREENRIDGE"
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
+  },
+  {
+   "id": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "name": "Hive & Home",
+   "tagline": "Raw honey and pantry staples",
+   "location": "Acacia plains",
+   "color": "#B86E00",
+   "currency": "KES",
+   "certificate": {
+    "body": "USDA Organic",
+    "number": "DEMO-HIVEHOME"
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    }
+   ]
+  },
+  {
+   "id": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
+   "name": "Stillwater Botanics",
+   "tagline": "Small-batch body care",
+   "location": "Lakeside",
+   "color": "#4B4A9C",
+   "currency": "KES",
+   "certificate": {
+    "body": "COSMOS Organic",
+    "number": "DEMO-STILLWATER"
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
+  },
+  {
+   "id": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
+   "name": "Meadow Dairy",
+   "tagline": "Pasture-raised, all year",
+   "location": "North meadow",
+   "color": "#1F6E8C",
+   "currency": "KES",
+   "certificate": {
+    "body": "Soil Association",
+    "number": "DEMO-MEADOW"
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    }
+   ]
+  },
+  {
+   "id": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
+   "name": "Leaf & Cup",
+   "tagline": "Single-garden teas and cold-pressed juice",
+   "location": "Tea hills",
+   "color": "#B4421F",
+   "currency": "KES",
+   "certificate": {
+    "body": "Ecocert",
+    "number": "DEMO-LEAFCUP"
+   },
+   "delivery": [
+    {
+     "kind": "rider",
+     "name": "Same-day rider",
+     "details": "Nairobi and nearby. Order before 2 pm.",
+     "feeMinor": 30000,
+     "freeOver": 300000
+    },
+    {
+     "kind": "pickup",
+     "name": "Collect from the shop",
+     "details": "Ready in two hours, 8 am to 6 pm.",
+     "feeMinor": 0,
+     "freeOver": null
+    },
+    {
+     "kind": "courier",
+     "name": "Countrywide courier",
+     "details": "Most towns in 1 to 3 days.",
+     "feeMinor": 50000,
+     "freeOver": null
+    }
+   ]
+  }
+ ],
+ "products": [
+  {
+   "id": "f2a4aabb-2c2d-5361-b818-53bf4631ec4c",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Hass avocados",
+   "unit": "Pack of 4",
+   "priceMinor": 42000,
+   "oldPriceMinor": 58000,
+   "currency": "KES",
+   "category": "freshProduce",
+   "art": "avocado",
+   "color": "#3F6B2A",
+   "description": "Ripen on the counter for two days, then chill.",
+   "ingredients": "Organic hass avocados",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "5fb23c4f-509e-5776-a906-8aea280d6377",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Rainbow kale",
+   "unit": "250 g bunch",
+   "priceMinor": 21000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "freshProduce",
+   "art": "greens",
+   "color": "#2F8F46",
+   "description": "Tender young leaves, cut to order.",
+   "ingredients": "Organic rainbow kale",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "ba1659f4-b22e-566e-83e9-db1f3be87368",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Bunched carrots",
+   "unit": "500 g",
+   "priceMinor": 18000,
+   "oldPriceMinor": 25000,
+   "currency": "KES",
+   "category": "freshProduce",
+   "art": "carrot",
+   "color": "#F07B1D",
+   "description": "Sold with their tops on, so you can see how fresh they are.",
+   "ingredients": "Organic bunched carrots",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "9e3a819f-8f94-5f8e-a3f2-764b3e98d722",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Crisp red apples",
+   "unit": "1 kg",
+   "priceMinor": 40000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "freshProduce",
+   "art": "apple",
+   "color": "#D23B34",
+   "description": "Sharp, juicy and unwaxed.",
+   "ingredients": "Organic crisp red apples",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": true
+  },
+  {
+   "id": "83256a44-7a96-5701-bc8c-7ac5f9d7e46a",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Mixed berries",
+   "unit": "300 g",
+   "priceMinor": 62000,
+   "oldPriceMinor": 83000,
+   "currency": "KES",
+   "category": "freshProduce",
+   "art": "berries",
+   "color": "#5B3FA6",
+   "description": "Blueberries and blackberries from one field.",
+   "ingredients": "Organic mixed berries",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "32ece7f7-43a2-50da-b287-01526bb18ae4",
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "shopName": "Hive & Home",
+   "name": "Raw wildflower honey",
+   "unit": "340 g jar",
+   "priceMinor": 103000,
+   "oldPriceMinor": 129000,
+   "currency": "KES",
+   "category": "pantry",
+   "art": "jar",
+   "color": "#E8A013",
+   "description": "Unheated and coarsely strained. Not suitable for infants under one.",
+   "ingredients": "Organic raw wildflower honey",
+   "diets": [
+    "glutenFree",
+    "dairyFree",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "66ed5f2a-c6d8-58a7-960e-20db96ebb69a",
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "shopName": "Hive & Home",
+   "name": "Smooth peanut butter",
+   "unit": "280 g jar",
+   "priceMinor": 55000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "pantry",
+   "art": "jar",
+   "color": "#B9793A",
+   "description": "One ingredient, ground slowly.",
+   "ingredients": "Organic peanuts",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "noAddedSugar"
+   ],
+   "sponsored": true
+  },
+  {
+   "id": "dd188113-277d-5a7c-858d-61f2d468cff3",
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "shopName": "Hive & Home",
+   "name": "Rolled oats",
+   "unit": "1 kg pouch",
+   "priceMinor": 47000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "pantry",
+   "art": "pouch",
+   "color": "#C99A4B",
+   "description": "Whole oats, steamed and rolled.",
+   "ingredients": "Organic rolled oats",
+   "diets": [
+    "vegan",
+    "dairyFree",
+    "noAddedSugar"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "7b0eee3b-6a9b-588d-b11b-a2e6451cfba2",
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "shopName": "Hive & Home",
+   "name": "Extra virgin olive oil",
+   "unit": "500 ml",
+   "priceMinor": 150000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "pantry",
+   "art": "bottle",
+   "color": "#7C8B1E",
+   "description": "Cold extracted within a day of harvest.",
+   "ingredients": "Organic extra virgin olive oil",
+   "diets": [
+    "vegan",
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "f81b1baa-d188-5663-ada0-9412707cd675",
+   "shopId": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
+   "shopName": "Meadow Dairy",
+   "name": "Free-range eggs",
+   "unit": "Box of 6",
+   "priceMinor": 38000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "dairyEggs",
+   "art": "eggs",
+   "color": "#D9A06B",
+   "description": "From hens that spend the day outdoors.",
+   "ingredients": "Organic free-range eggs",
+   "diets": [
+    "glutenFree",
+    "dairyFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "818805ba-a1f4-5ee0-a1b6-0e890eca5f07",
+   "shopId": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
+   "shopName": "Meadow Dairy",
+   "name": "Whole milk",
+   "unit": "1 litre",
+   "priceMinor": 23000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "dairyEggs",
+   "art": "carton",
+   "color": "#2D86B5",
+   "description": "Pasteurised, not homogenised.",
+   "ingredients": "Organic whole milk",
+   "diets": [
+    "glutenFree",
+    "noAddedSugar"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "307e4981-98ff-50a3-8de7-6c60a80a4167",
+   "shopId": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
+   "shopName": "Meadow Dairy",
+   "name": "Plain yoghurt",
+   "unit": "500 g",
+   "priceMinor": 31000,
+   "oldPriceMinor": 42000,
+   "currency": "KES",
+   "category": "dairyEggs",
+   "art": "jar",
+   "color": "#BFD9E6",
+   "description": "Thick, set in the pot.",
+   "ingredients": "Organic whole milk, live cultures",
+   "diets": [
+    "glutenFree",
+    "noAddedSugar"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "110d0c47-eba4-5d07-b1ac-1a7eb668b97a",
+   "shopId": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
+   "shopName": "Leaf & Cup",
+   "name": "Loose green tea",
+   "unit": "100 g pouch",
+   "priceMinor": 70000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "drinks",
+   "art": "pouch",
+   "color": "#5D9B3A",
+   "description": "First flush, hand rolled.",
+   "ingredients": "Organic loose green tea",
+   "diets": [
+    "vegan",
+    "noAddedSugar"
+   ],
+   "sponsored": true
+  },
+  {
+   "id": "643da143-4a26-56d1-9acb-1d89c674202e",
+   "shopId": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
+   "shopName": "Leaf & Cup",
+   "name": "Carrot and orange juice",
+   "unit": "750 ml",
+   "priceMinor": 51000,
+   "oldPriceMinor": 64000,
+   "currency": "KES",
+   "category": "drinks",
+   "art": "bottle",
+   "color": "#F08A24",
+   "description": "Cold pressed. Drink within three days of opening.",
+   "ingredients": "Organic carrots, organic oranges",
+   "diets": [
+    "vegan",
+    "noAddedSugar",
+    "raw"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "81213fb4-f5b0-5f3e-883f-c13053484470",
+   "shopId": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
+   "shopName": "Leaf & Cup",
+   "name": "Hibiscus infusion",
+   "unit": "80 g pouch",
+   "priceMinor": 53000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "wellness",
+   "art": "pouch",
+   "color": "#B4274F",
+   "description": "Whole dried flowers. Good hot or iced.",
+   "ingredients": "Organic hibiscus infusion",
+   "diets": [
+    "vegan",
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "1d27cb85-f502-5990-a51f-f5c4b52113f6",
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "shopName": "Hive & Home",
+   "name": "Turmeric powder",
+   "unit": "120 g jar",
+   "priceMinor": 43000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "wellness",
+   "art": "jar",
+   "color": "#E58A00",
+   "description": "Ground from whole dried root.",
+   "ingredients": "Organic turmeric powder",
+   "diets": [
+    "vegan",
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "bb4ddad9-cae4-5419-92fa-1795c3a515ca",
+   "shopId": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
+   "shopName": "Stillwater Botanics",
+   "name": "Lavender hand wash",
+   "unit": "300 ml",
+   "priceMinor": 81000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "bodyCare",
+   "art": "bottle",
+   "color": "#7B6CC9",
+   "description": "A gentle liquid castile soap.",
+   "ingredients": "Water, saponified organic olive oil, organic lavender oil",
+   "diets": [
+    "vegan",
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "6ccc25c9-c38b-58d5-903d-d742a33113b6",
+   "shopId": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
+   "shopName": "Stillwater Botanics",
+   "name": "Shea body cream",
+   "unit": "150 ml tube",
+   "priceMinor": 109000,
+   "oldPriceMinor": 136000,
+   "currency": "KES",
+   "category": "bodyCare",
+   "art": "tube",
+   "color": "#E2A9A0",
+   "description": "Rich enough for elbows and heels.",
+   "ingredients": "Organic shea butter, organic sunflower oil, beeswax",
+   "diets": [
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "ac1af272-b3cc-50d6-9370-d245406f371e",
+   "shopId": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
+   "shopName": "Stillwater Botanics",
+   "name": "Calendula baby balm",
+   "unit": "75 ml tube",
+   "priceMinor": 92000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "baby",
+   "art": "tube",
+   "color": "#F0B63C",
+   "description": "Unscented, with a short ingredient list.",
+   "ingredients": "Organic sunflower oil, organic calendula, beeswax",
+   "diets": [
+    "glutenFree"
+   ],
+   "sponsored": false
+  },
+  {
+   "id": "6f3e4056-7a48-5d57-bd02-9f8acdd05198",
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "shopName": "Green Ridge Farm",
+   "name": "Apple and pear puree",
+   "unit": "120 g pouch",
+   "priceMinor": 20000,
+   "oldPriceMinor": null,
+   "currency": "KES",
+   "category": "baby",
+   "art": "pouch",
+   "color": "#8DB63C",
+   "description": "Fruit and nothing else. From 6 months.",
+   "ingredients": "Organic apples, organic pears",
+   "diets": [
+    "vegan",
+    "glutenFree",
+    "noAddedSugar"
+   ],
+   "sponsored": false
+  }
+ ],
+ "ads": [
+  {
+   "id": "4ac63bcc-1013-510c-8781-8d246db76934",
+   "placement": "hero",
+   "advertiser": "Green Ridge Farm",
+   "headline": "This week’s harvest, up to 28% off",
+   "body": "Avocados, carrots and berries straight from the field.",
+   "cta": "Shop the harvest",
+   "background": "#0B5D3B",
+   "art": [
+    {
+     "kind": "avocado",
+     "color": "#6FA64A"
+    },
+    {
+     "kind": "carrot",
+     "color": "#FF8A2B"
+    },
+    {
+     "kind": "apple",
+     "color": "#E4483F"
+    }
+   ],
+   "shopId": "779662bd-8960-55a6-a135-9bbc99d10c78",
+   "category": null
+  },
+  {
+   "id": "1a4698c5-7ac3-555f-9e5d-359d920f660a",
+   "placement": "hero",
+   "advertiser": "Leaf & Cup",
+   "headline": "Pressed at dawn, poured by noon",
+   "body": "Juices and teas from a single garden in the hills.",
+   "cta": "Visit Leaf & Cup",
+   "background": "#9C3312",
+   "art": [
+    {
+     "kind": "bottle",
+     "color": "#FFA23A"
+    },
+    {
+     "kind": "pouch",
+     "color": "#8FC25B"
+    },
+    {
+     "kind": "berries",
+     "color": "#8E6BE0"
+    }
+   ],
+   "shopId": "2bfb8c04-76e1-5eca-9b19-125005b8b288",
+   "category": null
+  },
+  {
+   "id": "0341892d-1568-5c3a-afb5-e32f56ba53fa",
+   "placement": "hero",
+   "advertiser": "Stillwater Botanics",
+   "headline": "Body care you can read the label of",
+   "body": "Creams, soaps and balms with five ingredients or fewer.",
+   "cta": "See the range",
+   "background": "#393880",
+   "art": [
+    {
+     "kind": "tube",
+     "color": "#F1B6AD"
+    },
+    {
+     "kind": "bottle",
+     "color": "#A99BF0"
+    },
+    {
+     "kind": "jar",
+     "color": "#F3C14F"
+    }
+   ],
+   "shopId": "4f80a3d8-e8a6-5a53-b822-6b0267f3e9b0",
+   "category": null
+  },
+  {
+   "id": "d20e655e-5c82-5d0a-8af4-ab8755652db4",
+   "placement": "side",
+   "advertiser": "Meadow Dairy",
+   "headline": "Breakfast from the pasture",
+   "body": "Milk, eggs and yoghurt",
+   "cta": "Shop dairy",
+   "background": "#CDE8F4",
+   "art": [
+    {
+     "kind": "carton",
+     "color": "#2D86B5"
+    }
+   ],
+   "shopId": "3b3c247c-91a4-5d6f-a2d3-653ea3fe20d1",
+   "category": null
+  },
+  {
+   "id": "e46de415-bf45-5016-8b83-dd771890f60e",
+   "placement": "side",
+   "advertiser": "Hive & Home",
+   "headline": "Honey, never heated",
+   "body": "Raw jars from KES 1,030",
+   "cta": "Shop honey",
+   "background": "#FFE08A",
+   "art": [
+    {
+     "kind": "jar",
+     "color": "#E8A013"
+    }
+   ],
+   "shopId": "eb1474c5-561b-58cd-b96d-b1ccad7f65c8",
+   "category": null
+  },
+  {
+   "id": "71169f2e-d24d-5b16-8546-bb3753964c90",
+   "placement": "inline",
+   "advertiser": "Stillwater Botanics",
+   "headline": "Gentle things for small people",
+   "body": "Purees and balms with nothing to hide.",
+   "cta": "Shop baby",
+   "background": "#C9E6F6",
+   "art": [
+    {
+     "kind": "pouch",
+     "color": "#8DB63C"
+    },
+    {
+     "kind": "tube",
+     "color": "#F0B63C"
+    }
+   ],
+   "shopId": null,
+   "category": "baby"
+  }
+ ]
+}

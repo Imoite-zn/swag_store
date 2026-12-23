@@ -1,11 +1,11 @@
 {
-    "name": "shoe_app",
-    "short_name": "shoe_app",
+    "name": "Mezens",
+    "short_name": "Mezens",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B5D3B",
+    "theme_color": "#0B5D3B",
+    "description": "A marketplace where every shop and product is certified organic.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
