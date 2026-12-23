@@ -82,6 +82,6 @@ paid for, and can take any down under **Income and ads**.
 
 ## Not built yet
 
-- Emails to shoppers, email address confirmation and password reset
+- Emails to shoppers, and email address confirmation
 - Product photo uploads (vendors choose built-in illustrations)
 - Reminders before a stall plan runs out

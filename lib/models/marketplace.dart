@@ -278,16 +278,28 @@ class Marketplace extends ChangeNotifier {
   // ---- Accounts ----
 
   Future<String?> signIn(String email, String password) =>
-      _startSession('/v1/auth/login', email, password);
+      _startSession('/v1/auth/login', {'email': email, 'password': password});
 
-  Future<String?> createAccount(String email, String password) =>
-      _startSession('/v1/auth/register', email, password);
+  Future<String?> createAccount(String email, String password) => _startSession(
+      '/v1/auth/register', {'email': email, 'password': password});
 
-  Future<String?> _startSession(
-      String path, String email, String password) async {
+  /// Emails a link for choosing a new password, if the account exists.
+  Future<String?> forgotPassword(String email) async {
     try {
-      final json =
-          await _api.send('POST', path, {'email': email, 'password': password});
+      await _api.send('POST', '/v1/auth/forgot', {'email': email});
+    } on ApiException catch (e) {
+      return e.message;
+    }
+    return null;
+  }
+
+  /// Uses the token from that link, and signs in.
+  Future<String?> resetPassword(String token, String password) =>
+      _startSession('/v1/auth/reset', {'token': token, 'password': password});
+
+  Future<String?> _startSession(String path, Map<String, dynamic> body) async {
+    try {
+      final json = await _api.send('POST', path, body);
       _api.token = json['token'] as String;
       await (await SharedPreferences.getInstance())
           .setString(_tokenKey, _api.token!);

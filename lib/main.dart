@@ -10,6 +10,7 @@ import 'package:shoe_app/pages/income_page.dart';
 import 'package:shoe_app/pages/info_page.dart';
 import 'package:shoe_app/pages/orders_page.dart';
 import 'package:shoe_app/pages/account_page.dart';
+import 'package:shoe_app/pages/reset_page.dart';
 import 'package:shoe_app/pages/review_page.dart';
 import 'package:shoe_app/pages/sell_page.dart';
 import 'package:shoe_app/pages/settings_page.dart';
@@ -54,6 +55,15 @@ class MyApp extends StatelessWidget {
           '/advertise': (context) => const AdvertisePage(),
           '/income': (context) => const IncomePage(),
           '/account': (context) => const AccountPage(),
+        },
+        onGenerateRoute: (settings) {
+          // The link in a password reset email.
+          final uri = Uri.tryParse(settings.name ?? '');
+          if (uri?.path != '/reset') return null;
+          return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) =>
+                  ResetPage(token: uri!.queryParameters['token'] ?? ''));
         },
       ),
     );

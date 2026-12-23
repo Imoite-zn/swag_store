@@ -158,15 +158,21 @@ func serve(ctx context.Context, st *store.Store) error {
 	if err := payments(&opts); err != nil {
 		return err
 	}
-	handler := api.New(st, opts)
-	go every(ctx, time.Minute, func() { handler.CheckPayments(ctx) })
-	sender, err := mailer()
-	if err != nil {
+	var err error
+	if opts.Mail, err = mailer(); err != nil {
 		return err
 	}
-	if sender != nil {
-		appURL := os.Getenv("APP_URL")
-		go every(ctx, 15*time.Second, func() { mail.SendOrders(ctx, st, sender, appURL) })
+	opts.AppURL = os.Getenv("APP_URL")
+	if u, err := url.Parse(opts.AppURL); opts.AppURL != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
+		return errors.New("APP_URL must be the web app's address, such as https://example.com")
+	}
+	if opts.Mail != nil && opts.AppURL == "" {
+		slog.Warn("password reset is off: set APP_URL to switch it on")
+	}
+	handler := api.New(st, opts)
+	go every(ctx, time.Minute, func() { handler.CheckPayments(ctx) })
+	if opts.Mail != nil {
+		go every(ctx, 15*time.Second, func() { mail.SendOrders(ctx, st, opts.Mail, opts.AppURL) })
 	}
 	server := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
@@ -187,5 +193,7 @@ func serve(ctx context.Context, st *store.Store) error {
 	slog.Info("shutting down")
 	wait, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return server.Shutdown(wait)
+	err = server.Shutdown(wait)
+	handler.Wait()
+	return err
 }

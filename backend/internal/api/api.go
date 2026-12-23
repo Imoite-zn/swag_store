@@ -12,11 +12,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/imoite-zn/swag_store/backend/internal/mail"
 	"github.com/imoite-zn/swag_store/backend/internal/market"
 	"github.com/imoite-zn/swag_store/backend/internal/pay"
 	"github.com/imoite-zn/swag_store/backend/internal/store"
@@ -43,6 +45,11 @@ type Options struct {
 	// can be nil.
 	MPesa   *pay.MPesaKeys
 	Pesapal *pay.PesapalKeys
+
+	// Mail and AppURL, the web app's address, are for password reset emails.
+	// Without both, password reset is switched off.
+	Mail   mail.Sender
+	AppURL string
 }
 
 type Server struct {
@@ -51,7 +58,12 @@ type Server struct {
 	opts    Options
 	limiter *limiter
 	ownIPN  ownIPN
+
+	background sync.WaitGroup // emails being sent
 }
+
+// Wait returns once no emails are being sent.
+func (s *Server) Wait() { s.background.Wait() }
 
 type handler func(w http.ResponseWriter, r *http.Request) error
 type userHandler func(w http.ResponseWriter, r *http.Request, u store.User) error
@@ -86,6 +98,8 @@ func New(st *store.Store, opts Options) *Server {
 
 	public("POST /v1/auth/register", s.register)
 	public("POST /v1/auth/login", s.login)
+	public("POST /v1/auth/forgot", s.forgotPassword)
+	public("POST /v1/auth/reset", s.resetPassword)
 	public("POST /v1/auth/logout", s.logout)
 	user("GET /v1/me", s.me)
 
@@ -302,6 +316,18 @@ type credentials struct {
 // takes as long to refuse as a wrong password.
 var decoyHash, _ = bcrypt.GenerateFromPassword([]byte("decoy"), bcrypt.DefaultCost)
 
+// hashPassword checks a new password and prepares it for storage.
+func hashPassword(password string) (string, error) {
+	if utf8.RuneCountInString(password) < 8 {
+		return "", market.Problem("Use a password of at least 8 characters.")
+	}
+	if len(password) > 72 { // bcrypt reads no further
+		return "", market.Problem("Use a password of 72 characters or fewer.")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	return string(hash), err
+}
+
 func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	var c credentials
 	if err := read(r, &c); err != nil {
@@ -311,20 +337,14 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if utf8.RuneCountInString(c.Password) < 8 {
-		return market.Problem("Use a password of at least 8 characters.")
-	}
-	if len(c.Password) > 72 { // bcrypt reads no further
-		return market.Problem("Use a password of 72 characters or fewer.")
-	}
 	if !s.limiter.take("register "+s.callerIP(r), 20) {
 		return errTooMany
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(c.Password)
 	if err != nil {
 		return err
 	}
-	u, err := s.store.CreateUser(r.Context(), email, string(hash))
+	u, err := s.store.CreateUser(r.Context(), email, hash)
 	if errors.Is(err, store.ErrEmailTaken) {
 		return statusError{http.StatusConflict, "There is already an account with this email. Sign in instead."}
 	}

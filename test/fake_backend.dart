@@ -165,6 +165,12 @@ class FakeBackend {
         return body['password'] == 'wrong'
             ? _reply(401, {'error': 'That email and password do not match.'})
             : _reply(200, {'token': 't'});
+      case 'POST /v1/auth/forgot':
+        return _reply(204);
+      case 'POST /v1/auth/reset':
+        return body['token'] == 'good'
+            ? _reply(200, {'token': 't'})
+            : _reply(410, {'error': 'This link has expired.'});
       case 'POST /v1/auth/logout':
         return _reply(204);
     }

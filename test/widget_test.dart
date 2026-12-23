@@ -77,7 +77,7 @@ void main() {
       for (final route in [
         '/store', '/shops', '/cart', '/sell', '/review', '/info', //
         '/settings', '/account', '/orders', '/advertise', '/income',
-        '/sell/orders',
+        '/sell/orders', '/reset?token=x',
       ]) {
         navigator.pushNamed(route);
         await settle(tester);
@@ -481,6 +481,45 @@ void main() {
     await tester.tap(find.text('Save email'));
     await settle(tester);
     expect(find.text('Sent to orders@example.com'), findsOneWidget);
+  });
+
+  testWidgets('a forgotten password is reset through the emailed link',
+      (tester) async {
+    final backend = FakeBackend();
+    openMyShop(backend);
+    await start(tester, const Size(360, 760), backend: backend);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pushNamed('/account');
+    await settle(tester);
+    await tester.tap(find.text('I forgot my password'));
+    await settle(tester);
+    expect(find.widgetWithText(TextField, 'Password'), findsNothing);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Email'), 'me@example.com');
+    await tester.tap(find.text('Email me a link'));
+    await settle(tester);
+    expect(find.textContaining('If me@example.com has an account'),
+        findsOneWidget);
+
+    // A stale link offers a new one.
+    navigator.pushNamed('/reset?token=stale');
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'New password'), 'a new password');
+    await tester.tap(find.text('Save and sign in'));
+    await settle(tester);
+    expect(find.text('This link has expired.'), findsOneWidget);
+    await tester.tap(find.text('Ask for a new link'));
+    await settle(tester);
+    expect(find.text('Email me a link'), findsOneWidget);
+
+    navigator.pushNamed('/reset?token=good');
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'New password'), 'a new password');
+    await tester.tap(find.text('Save and sign in'));
+    await settle(tester);
+    expect(find.text('Orders'), findsOneWidget, reason: 'the shop opens');
   });
 
   testWidgets('says when the store cannot be reached, and recovers',
