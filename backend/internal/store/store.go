@@ -44,6 +44,8 @@ type User struct {
 	Email        string
 	PasswordHash string
 	IsStaff      bool
+	// EmailConfirmed is whether they opened a link sent to Email.
+	EmailConfirmed bool
 }
 
 // Open connects to the database. Certificates expire at midnight in loc.
@@ -181,8 +183,8 @@ func (s *Store) CreateUser(ctx context.Context, email, passwordHash string) (Use
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 	var u User
 	err := s.db.QueryRow(ctx,
-		`SELECT id, email, password_hash, is_staff FROM users WHERE email = $1`, email).
-		Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsStaff)
+		`SELECT id, email, password_hash, is_staff, email_confirmed_at IS NOT NULL FROM users WHERE email = $1`, email).
+		Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsStaff, &u.EmailConfirmed)
 	return u, notFound(err)
 }
 
@@ -202,10 +204,10 @@ func (s *Store) CreateSession(ctx context.Context, userID, token string, ttl tim
 func (s *Store) UserBySession(ctx context.Context, token string) (User, error) {
 	var u User
 	err := s.db.QueryRow(ctx, `
-		SELECT u.id, u.email, u.is_staff
+		SELECT u.id, u.email, u.is_staff, u.email_confirmed_at IS NOT NULL
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2`, hash(token), s.now()).
-		Scan(&u.ID, &u.Email, &u.IsStaff)
+		Scan(&u.ID, &u.Email, &u.IsStaff, &u.EmailConfirmed)
 	return u, notFound(err)
 }
 

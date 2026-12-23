@@ -167,7 +167,7 @@ func serve(ctx context.Context, st *store.Store) error {
 		return errors.New("APP_URL must be the web app's address, such as https://example.com")
 	}
 	if opts.Mail != nil && opts.AppURL == "" {
-		slog.Warn("password reset is off: set APP_URL to switch it on")
+		slog.Warn("password reset and email confirmation are off: set APP_URL to switch them on")
 	}
 	handler := api.New(st, opts)
 	go every(ctx, time.Minute, func() { handler.CheckPayments(ctx) })

@@ -33,7 +33,7 @@ The database tables are created and updated at startup.
 | `PESAPAL_CONSUMER_KEY`, `PESAPAL_CONSUMER_SECRET` | none | Mezens's own Pesapal, for the same |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | port `587` | Your email provider's SMTP server. The connection is always encrypted |
 | `MAIL_FROM` | none | Who emails come from, such as `Mezens <orders@example.com>`. Use a domain your provider has verified |
-| `APP_URL` | none | The web app's address, for links in emails. Needed for password reset |
+| `APP_URL` | none | The web app's address, for links in emails. Needed for password reset and email confirmation |
 
 Without `PUBLIC_URL` and `PAYMENTS_KEY`, all online payment is off. Keep
 `PAYMENTS_KEY` safe and backed up: if it is lost, every vendor has to enter
@@ -46,6 +46,11 @@ fails, the email is tried again, less and less often, for 48 hours. Rows in
 
 Password reset needs the email settings and `APP_URL`. A link works once, for an
 hour. If sending fails, the person has to ask again.
+
+With the same settings, new accounts get a link to confirm their address, and
+need to use it before they can apply for a shop or book a banner. That goes for
+accounts from before the settings were added too. Shops that are already open
+are not affected.
 
 Demo shops have no payment keys, so to try a checkout, connect test keys from
 [Daraja](https://developer.safaricom.co.ke) or
@@ -75,6 +80,8 @@ in the currency's smallest unit: `125000` is KES 1,250.
 | `GET /v1/catalog` | anyone | Open shops, products on sale, running ads, plans and ad prices |
 | `POST /v1/auth/register`, `/login` | anyone | `{email, password}` returns `{token}`, valid for 30 days |
 | `POST /v1/auth/forgot` | anyone | `{email}` sends a reset link, if there is such an account. The reply never says |
+| `POST /v1/auth/confirm` | anyone | `{token}` from the emailed link confirms the address |
+| `POST /v1/auth/confirm/send` | signed in | Sends the link again. `{email, password}` first corrects an unconfirmed address |
 | `POST /v1/auth/reset` | anyone | `{token, password}` sets the password, ends every session and returns a new `{token}` |
 | `POST /v1/auth/logout` | signed in | |
 | `GET /v1/me` | signed in | Account, shop and its products |

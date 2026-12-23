@@ -46,8 +46,9 @@ type Options struct {
 	MPesa   *pay.MPesaKeys
 	Pesapal *pay.PesapalKeys
 
-	// Mail and AppURL, the web app's address, are for password reset emails.
-	// Without both, password reset is switched off.
+	// Mail and AppURL, the web app's address, are for emails with links.
+	// Without both, password reset is switched off and nobody is asked to
+	// confirm their email address.
 	Mail   mail.Sender
 	AppURL string
 }
@@ -99,11 +100,13 @@ func New(st *store.Store, opts Options) *Server {
 	public("POST /v1/auth/register", s.register)
 	public("POST /v1/auth/login", s.login)
 	public("POST /v1/auth/forgot", s.forgotPassword)
+	public("POST /v1/auth/confirm", s.confirmEmail)
+	user("POST /v1/auth/confirm/send", s.resendConfirmation)
 	public("POST /v1/auth/reset", s.resetPassword)
 	public("POST /v1/auth/logout", s.logout)
 	user("GET /v1/me", s.me)
 
-	user("PUT /v1/shop", s.applyForShop)
+	user("PUT /v1/shop", s.confirmed(s.applyForShop))
 	user("PATCH /v1/shop", s.updateShop)
 	user("POST /v1/shop/products", s.addProduct)
 	user("DELETE /v1/shop/products/{id}", s.removeProduct)
@@ -117,7 +120,7 @@ func New(st *store.Store, opts Options) *Server {
 	user("POST /v1/shop/orders/{id}", s.moveOrder)
 	user("POST /v1/shop/plan", s.payForPlan)
 
-	user("POST /v1/ads/bookings", s.bookAd)
+	user("POST /v1/ads/bookings", s.confirmed(s.bookAd))
 	user("DELETE /v1/ads/bookings/{id}", s.cancelAd)
 	user("POST /v1/ads/bookings/{id}/pay", s.payForAd)
 
@@ -351,6 +354,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.sendConfirmation(r, u)
 	return s.startSession(w, r, u, http.StatusCreated)
 }
 
@@ -395,11 +399,13 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 }
 
 type account struct {
-	Email    string           `json:"email"`
-	IsStaff  bool             `json:"isStaff"`
-	Shop     *market.Shop     `json:"shop"`
-	Products []market.Product `json:"products"`
-	Ads      []market.Ad      `json:"ads"`
+	Email   string `json:"email"`
+	IsStaff bool   `json:"isStaff"`
+	// MustConfirmEmail is set until they open the link we sent.
+	MustConfirmEmail bool             `json:"mustConfirmEmail"`
+	Shop             *market.Shop     `json:"shop"`
+	Products         []market.Product `json:"products"`
+	Ads              []market.Ad      `json:"ads"`
 	// Accounts are the shop's saved ways to get paid, without their keys.
 	Accounts []store.PaymentAccount `json:"accounts"`
 	// PlanPrices is what each plan the shop can move to now would cost.
@@ -409,7 +415,7 @@ type account struct {
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request, u store.User) error {
 	ctx := r.Context()
-	a := account{Email: u.Email, IsStaff: u.IsStaff, Products: []market.Product{},
+	a := account{Email: u.Email, IsStaff: u.IsStaff, MustConfirmEmail: s.mustConfirm(u), Products: []market.Product{},
 		Accounts: []store.PaymentAccount{}, PlanPrices: map[string]int64{}}
 	var err error
 	if a.Ads, err = s.store.AdsOf(ctx, u.ID); err != nil {

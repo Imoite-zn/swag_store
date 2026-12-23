@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,12 +14,15 @@ import (
 
 // outbox keeps emails instead of sending them.
 type outbox struct {
+	mu    sync.Mutex
 	sent  []mail.Message
 	tries int
 	down  bool
 }
 
 func (o *outbox) Send(_ context.Context, m mail.Message) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	o.tries++
 	if o.down {
 		return errors.New("mail server down")

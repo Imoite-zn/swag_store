@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -16,6 +15,15 @@ import (
 )
 
 const resetLength = time.Hour
+
+// sendsLinks is whether emails with links into the app can be sent.
+func (s *Server) sendsLinks() bool { return s.opts.Mail != nil && s.opts.AppURL != "" }
+
+// link opens a page of the app. The token is in the part of the address that
+// browsers never send to a server, so it stays out of logs.
+func (s *Server) link(page, token string) string {
+	return strings.TrimRight(s.opts.AppURL, "/") + "/#/" + page + "?token=" + token
+}
 
 // forgotPassword emails a link for choosing a new password. The reply is the
 // same, and as quick, whether or not the account exists.
@@ -30,18 +38,13 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if s.opts.Mail == nil || s.opts.AppURL == "" {
+	if !s.sendsLinks() {
 		return statusError{http.StatusServiceUnavailable, "Password reset is not available yet. Contact Mezens for help."}
 	}
 	if !s.limiter.take("forgot "+s.callerIP(r), 20) || !s.limiter.take("forgot "+email, 5) {
 		return errTooMany
 	}
-	ctx := context.WithoutCancel(r.Context())
-	s.background.Go(func() {
-		if err := s.sendReset(ctx, email); err != nil {
-			slog.Error("password reset not sent", "error", err)
-		}
-	})
+	s.inBackground(r, "password reset", func(ctx context.Context) error { return s.sendReset(ctx, email) })
 	return done(w)
 }
 
@@ -54,15 +57,12 @@ func (s *Server) sendReset(ctx context.Context, email string) error {
 		return err
 	}
 	t := rand.Text()
-	if err := s.store.CreateReset(ctx, u.ID, t, resetLength); err != nil {
+	if err := s.store.CreateReset(ctx, u, t, resetLength); err != nil {
 		return err
 	}
-	// The token is in the part of the address that browsers never send to a
-	// server, so it stays out of logs.
-	link := strings.TrimRight(s.opts.AppURL, "/") + "/#/reset?token=" + t
 	return s.opts.Mail.Send(ctx, mail.Message{ID: "reset-" + rand.Text(), To: u.Email, Subject: "Choose a new Mezens password",
 		Text: fmt.Sprintf("Open this link to choose a new password:\n%s\n\n"+
-			"It works once, for the next hour. If you didn't ask for it, ignore this email and your password stays the same.\n", link)})
+			"It works once, for the next hour. If you didn't ask for it, ignore this email and your password stays the same.\n", s.link("reset", t))})
 }
 
 // resetPassword sets the new password and signs in.

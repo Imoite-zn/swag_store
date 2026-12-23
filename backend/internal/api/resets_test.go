@@ -8,10 +8,12 @@ import (
 
 func TestPasswordReset(t *testing.T) {
 	f := setup(t)
-	old := f.signUp("a@example.com")
-	other := f.signUp("b@example.com")
 	out := &outbox{}
 	f.api.opts.Mail, f.api.opts.AppURL = out, "https://mezens.example/"
+	old := f.signUp("a@example.com")
+	other := f.signUp("b@example.com")
+	f.api.Wait()
+	out.sent, out.tries = nil, 0 // forget the confirmation emails
 	ask := func(email string) {
 		f.call(204, "POST", "/v1/auth/forgot", "", fields{"email": email})
 		f.api.Wait()

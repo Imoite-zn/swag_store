@@ -23,7 +23,7 @@ Run the app's tests with `flutter test`.
 
 ## How selling works
 
-1. A vendor signs up and applies from **Sell** with their organic certificate.
+1. A vendor signs up, confirms their email address and applies from **Sell** with their organic certificate.
 2. Staff approve the shop at the **Review desk** (in the menu, staff only).
 3. The vendor pays for a stall plan, and the shop opens.
 4. The vendor connects M-Pesa, Pesapal or both, and adds delivery options.
@@ -82,6 +82,6 @@ paid for, and can take any down under **Income and ads**.
 
 ## Not built yet
 
-- Emails to shoppers, and email address confirmation
+- Emails to shoppers
 - Product photo uploads (vendors choose built-in illustrations)
 - Reminders before a stall plan runs out

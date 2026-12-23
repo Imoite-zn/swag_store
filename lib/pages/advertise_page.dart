@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/ad_slots.dart';
 import 'package:shoe_app/components/async_button.dart';
+import 'package:shoe_app/components/confirm_email.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
 import 'package:shoe_app/components/pay_form.dart';
 import 'package:shoe_app/components/problem_text.dart';
@@ -59,7 +60,10 @@ class AdvertisePage extends StatelessWidget {
                 for (final ad in market.myAds) _Booking(ad: ad),
                 const SizedBox(height: 20),
               ],
-              const _BookingForm(),
+              if (market.account!.mustConfirmEmail)
+                const ConfirmEmail(reason: 'Do this before you book a banner.')
+              else
+                const _BookingForm(),
             ],
           ]),
         ),

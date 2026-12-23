@@ -77,7 +77,7 @@ void main() {
       for (final route in [
         '/store', '/shops', '/cart', '/sell', '/review', '/info', //
         '/settings', '/account', '/orders', '/advertise', '/income',
-        '/sell/orders', '/reset?token=x',
+        '/sell/orders', '/reset?token=x', '/confirm?token=x',
       ]) {
         navigator.pushNamed(route);
         await settle(tester);
@@ -520,6 +520,48 @@ void main() {
     await tester.tap(find.text('Save and sign in'));
     await settle(tester);
     expect(find.text('Orders'), findsOneWidget, reason: 'the shop opens');
+  });
+
+  testWidgets('a new vendor corrects and confirms their email address',
+      (tester) async {
+    final backend = FakeBackend()..mustConfirmEmail = true;
+    await start(tester, const Size(360, 1400), backend: backend);
+    await tester.tap(find.text('Sell'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await settle(tester);
+    expect(find.text('Open a shop'), findsNothing);
+    expect(find.textContaining('me@example.com'), findsOneWidget);
+    await tester.tap(find.text('Send again'));
+    await settle(tester);
+    expect(find.text('Sent. Check your spam folder too.'), findsOneWidget);
+
+    await tester.tap(find.text('Wrong address?'));
+    await settle(tester);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Correct email'), 'right@example.com');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Your password'), 'wrong');
+    await tester.tap(find.text('Save and send'));
+    await settle(tester);
+    expect(find.text('That password is not right.'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Your password'), 'right');
+    await tester.tap(find.text('Save and send'));
+    await settle(tester);
+    expect(find.textContaining('right@example.com'), findsOneWidget);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pushNamed('/confirm?token=stale');
+    await settle(tester);
+    expect(find.text('This link has expired.'), findsOneWidget);
+    navigator.pushNamed('/confirm?token=good');
+    await settle(tester);
+    expect(find.text('Your email is confirmed'), findsOneWidget);
+    await tester.tap(find.text('Open a shop'));
+    await settle(tester);
+    expect(find.text('Shop name'), findsOneWidget);
   });
 
   testWidgets('says when the store cannot be reached, and recovers',

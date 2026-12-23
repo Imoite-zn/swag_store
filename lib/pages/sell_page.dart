@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/async_button.dart';
+import 'package:shoe_app/components/confirm_email.dart';
 import 'package:shoe_app/components/market_scaffold.dart';
 import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/components/product_art.dart';
@@ -58,7 +59,10 @@ class _SellPageState extends State<SellPage> {
         ],
       );
     } else if (vendor == null || vendor.canApplyAgain) {
-      content = _ShopForm(previous: vendor);
+      content = market.account!.mustConfirmEmail
+          ? const ConfirmEmail(
+              reason: 'Do this before you apply to open a shop.')
+          : _ShopForm(previous: vendor);
     } else {
       content = _Dashboard(vendor: vendor);
     }

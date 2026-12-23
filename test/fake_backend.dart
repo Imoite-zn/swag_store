@@ -40,6 +40,8 @@ class FakeBackend {
   bool offline = false;
   bool staff = true;
   bool sessionValid = true;
+  bool mustConfirmEmail = false;
+  String email = 'me@example.com';
   Map<String, dynamic>? shop;
   final List<Map<String, dynamic>> mine = [];
   final List<Map<String, dynamic>> accounts = [];
@@ -167,6 +169,12 @@ class FakeBackend {
             : _reply(200, {'token': 't'});
       case 'POST /v1/auth/forgot':
         return _reply(204);
+      case 'POST /v1/auth/confirm':
+        if (body['token'] != 'good') {
+          return _reply(410, {'error': 'This link has expired.'});
+        }
+        mustConfirmEmail = false;
+        return _reply(204);
       case 'POST /v1/auth/reset':
         return body['token'] == 'good'
             ? _reply(200, {'token': 't'})
@@ -198,9 +206,16 @@ class FakeBackend {
       return _reply(401, {'error': 'Sign in to continue.'});
     }
     switch (key) {
+      case 'POST /v1/auth/confirm/send':
+        if (body['password'] == 'wrong') {
+          return _reply(422, {'error': 'That password is not right.'});
+        }
+        email = body['email'] as String? ?? email;
+        return _reply(204);
       case 'GET /v1/me':
         return _reply(200, {
-          'email': 'me@example.com',
+          'email': email,
+          'mustConfirmEmail': mustConfirmEmail,
           'isStaff': staff,
           'shop': shop,
           'products': mine,

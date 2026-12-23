@@ -11,10 +11,16 @@ import 'package:shoe_app/models/vendor.dart';
 import 'package:shoe_app/services/market_api.dart';
 
 class Account {
-  const Account({required this.email, required this.isStaff});
+  const Account(
+      {required this.email,
+      required this.isStaff,
+      this.mustConfirmEmail = false});
 
   final String email;
   final bool isStaff;
+
+  /// Whether they still need to open the link we emailed them.
+  final bool mustConfirmEmail;
 }
 
 /// The app's view of the backend: what's for sale, who is signed in, and their
@@ -124,7 +130,9 @@ class Marketplace extends ChangeNotifier {
     }
     if (_api.token != token) return; // signed out while this was loading
     account = Account(
-        email: json['email'] as String, isStaff: json['isStaff'] as bool);
+        email: json['email'] as String,
+        isStaff: json['isStaff'] as bool,
+        mustConfirmEmail: json['mustConfirmEmail'] as bool);
     final shop = json['shop'] as Map<String, dynamic>?;
     myVendor = shop == null ? null : Vendor.fromJson(shop);
     myProducts = _list(json['products'], Product.fromJson);
@@ -293,7 +301,22 @@ class Marketplace extends ChangeNotifier {
     return null;
   }
 
-  /// Uses the token from that link, and signs in.
+  /// Uses the token from a confirmation email. Throws an [ApiException] with
+  /// the problem.
+  Future<bool> confirmEmail(String token) async {
+    await _api.send('POST', '/v1/auth/confirm', {'token': token});
+    await refresh();
+    return true;
+  }
+
+  /// Sends that email again, to a corrected address if one is given.
+  Future<String?> resendConfirmation({String? email, String? password}) =>
+      _change('POST', '/v1/auth/confirm/send', {
+        if (email != null) 'email': email,
+        if (password != null) 'password': password,
+      });
+
+  /// Uses the token from a reset email, and signs in.
   Future<String?> resetPassword(String token, String password) =>
       _startSession('/v1/auth/reset', {'token': token, 'password': password});
 

@@ -5,6 +5,7 @@ import 'package:shoe_app/models/marketplace.dart';
 import 'package:shoe_app/pages/advertise_page.dart';
 import 'package:shoe_app/pages/browse_page.dart';
 import 'package:shoe_app/pages/cart_page.dart';
+import 'package:shoe_app/pages/confirm_page.dart';
 import 'package:shoe_app/pages/home_page.dart';
 import 'package:shoe_app/pages/income_page.dart';
 import 'package:shoe_app/pages/info_page.dart';
@@ -57,13 +58,17 @@ class MyApp extends StatelessWidget {
           '/account': (context) => const AccountPage(),
         },
         onGenerateRoute: (settings) {
-          // The link in a password reset email.
+          // Links in our emails.
           final uri = Uri.tryParse(settings.name ?? '');
-          if (uri?.path != '/reset') return null;
+          final token = uri?.queryParameters['token'] ?? '';
+          final Widget? page = switch (uri?.path) {
+            '/reset' => ResetPage(token: token),
+            '/confirm' => ConfirmPage(token: token),
+            _ => null,
+          };
+          if (page == null) return null;
           return MaterialPageRoute<void>(
-              settings: settings,
-              builder: (_) =>
-                  ResetPage(token: uri!.queryParameters['token'] ?? ''));
+              settings: settings, builder: (_) => page);
         },
       ),
     );
