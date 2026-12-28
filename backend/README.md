@@ -10,8 +10,16 @@ docker compose run --rm api seed                          # optional demo shops
 docker compose run --rm api make-staff you@example.com    # after signing up in the app
 ```
 
-From your computer, that database is at `localhost:5433`. If the port is taken,
-set `DB_PORT` to another one.
+The API is at `localhost:8080`, and the database at `localhost:5433`. If either
+port is taken, choose others in a file called `.env` next to `compose.yaml`:
+
+```
+API_PORT=8090
+DB_PORT=5440
+```
+
+Then tell the app where the API is, from the main folder:
+`flutter run -d chrome --dart-define=API_URL=http://localhost:8090`.
 
 Or without Docker, with your own PostgreSQL (13 or newer):
 
