@@ -24,6 +24,7 @@ class AdvertisePage extends StatelessWidget {
     final market = context.watch<Marketplace>();
     final text = Theme.of(context).textTheme;
     return MarketScaffold(
+      view: market.account == null,
       slivers: [
         PageSliver.box(
           bottom: 40,

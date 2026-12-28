@@ -18,7 +18,7 @@ class CartPage extends StatelessWidget {
     final groups = cart.groups;
     final text = Theme.of(context).textTheme;
     if (groups.isEmpty) {
-      return MarketScaffold(route: '/cart', slivers: [
+      return MarketScaffold(route: '/cart', view: 'empty', slivers: [
         PageSliver.box(
           child: NarrowColumn(children: [
             Text('Your basket is empty', style: text.headlineMedium),

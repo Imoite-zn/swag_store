@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shoe_app/components/ad_slots.dart';
+import 'package:shoe_app/components/async_button.dart';
+import 'package:shoe_app/components/motion.dart';
 import 'package:shoe_app/main.dart';
 import 'package:shoe_app/models/ad_banner.dart';
 import 'package:shoe_app/models/business.dart';
@@ -562,6 +566,58 @@ void main() {
     await tester.tap(find.text('Open a shop'));
     await settle(tester);
     expect(find.text('Shop name'), findsOneWidget);
+  });
+
+  testWidgets('pages fade under a header that stays still', (tester) async {
+    await start(tester, const Size(1200, 900));
+    final brand = find.text(appName).first;
+    final before = tester.getTopLeft(brand);
+    // The background covers the old page, then the content appears.
+    List<double> opacities() => tester
+        .widgetList<FadeTransition>(find.descendant(
+            of: find.byType(PageFade).last,
+            matching: find.byType(FadeTransition)))
+        .take(2)
+        .map((f) => f.opacity.value)
+        .toList();
+
+    await tester.tap(find.text('Shops').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(opacities(), [inExclusiveRange(0, 1), 0]);
+    expect(find.byType(HeroAds), findsOneWidget, reason: 'still underneath');
+    expect(tester.getTopLeft(find.text(appName).last), before);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacities(), [1, inExclusiveRange(0, 1)]);
+    await settle(tester);
+    expect(opacities(), [1, 1]);
+    expect(find.byType(HeroAds), findsNothing);
+  });
+
+  testWidgets('a busy button keeps its size and runs once', (tester) async {
+    var runs = 0;
+    final work = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: AsyncButton(
+            label: 'Save',
+            onPressed: () {
+              runs++;
+              return work.future;
+            }),
+      ),
+    ));
+    final size = tester.getSize(find.byType(FilledButton));
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.getSize(find.byType(FilledButton)), size);
+    await tester.tap(find.byType(FilledButton));
+    expect(runs, 1);
+    work.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('says when the store cannot be reached, and recovers',

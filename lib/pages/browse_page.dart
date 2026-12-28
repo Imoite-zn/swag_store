@@ -135,7 +135,14 @@ class _BrowsePageState extends State<BrowsePage> {
               child: const Text(
                   'No products match these filters. Remove one to see more.')),
         PageSliver(
-            top: 0, bottom: 40, sliver: ProductSliverGrid(products: products)),
+            top: 0,
+            bottom: 40,
+            sliver: ProductSliverGrid(products: products, filter: (
+              _category,
+              _dealsOnly,
+              _sort,
+              _diets.map((d) => d.name).join(',')
+            ))),
       ],
     );
   }

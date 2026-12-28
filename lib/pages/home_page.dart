@@ -103,7 +103,8 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        PageSliver(top: 0, sliver: ProductSliverGrid(products: picks)),
+        PageSliver(
+            top: 0, sliver: ProductSliverGrid(products: picks, filter: _diet)),
         PageSliver.box(top: 40, bottom: 40, child: const _SellBanner()),
       ],
     );

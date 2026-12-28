@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/async_button.dart';
 import 'package:shoe_app/components/market_search.dart';
+import 'package:shoe_app/components/motion.dart';
 import 'package:shoe_app/models/cart.dart';
 import 'package:shoe_app/models/marketplace.dart';
 import 'package:shoe_app/models/product.dart';
@@ -31,12 +32,17 @@ void goTo(BuildContext context, String route) {
 /// The frame around every page: header, category strip on wide screens, bottom
 /// navigation on phones.
 class MarketScaffold extends StatelessWidget {
-  const MarketScaffold({super.key, required this.slivers, this.route});
+  const MarketScaffold(
+      {super.key, required this.slivers, this.route, this.view});
 
   final List<Widget> slivers;
 
   /// The top-level route this page is, if it is one.
   final String? route;
+
+  /// What the page is showing, if that varies. The content fades when this
+  /// changes.
+  final Object? view;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +50,9 @@ class MarketScaffold extends StatelessWidget {
     final market = context.watch<Marketplace>();
     final selected = _destinations.indexWhere((d) => d.route == route);
     return Scaffold(
+      // The content paints the background, so that it can fade over the page
+      // before.
+      backgroundColor: Colors.transparent,
       drawer: const _MarketDrawer(),
       bottomNavigationBar: wide
           ? null
@@ -69,8 +78,15 @@ class MarketScaffold extends StatelessWidget {
         children: [
           _Header(wide: wide, route: route),
           Expanded(
-            child: CustomScrollView(
-              slivers: market.loaded ? slivers : [_LoadState(market: market)],
+            child: PageFade(
+              color: AppColors.ground,
+              child: FadeOnChange(
+                when: (market.loaded, view),
+                child: CustomScrollView(
+                  slivers:
+                      market.loaded ? slivers : [_LoadState(market: market)],
+                ),
+              ),
             ),
           ),
         ],
@@ -94,8 +110,7 @@ class _LoadState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: problem == null
-              ? const CircularProgressIndicator(
-                  semanticsLabel: 'Loading the store')
+              ? const LateSpinner(label: 'Loading the store')
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

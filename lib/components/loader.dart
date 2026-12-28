@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shoe_app/components/async_button.dart';
+import 'package:shoe_app/components/motion.dart';
 import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/services/market_api.dart';
 
@@ -42,18 +43,20 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   Widget build(BuildContext context) {
     final value = _value;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (_problem != null) ...[
-          ProblemText(_problem!),
-          const SizedBox(height: 12),
-          AsyncButton(onPressed: _load, label: 'Try again', outlined: true),
-          const SizedBox(height: 12),
-        ] else if (value == null)
-          const CircularProgressIndicator(semanticsLabel: 'Loading'),
-        if (value != null) widget.builder(context, value, _load),
-      ],
-    );
+    return FadeOnChange(
+        when: value != null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_problem != null) ...[
+              ProblemText(_problem!),
+              const SizedBox(height: 12),
+              AsyncButton(onPressed: _load, label: 'Try again', outlined: true),
+              const SizedBox(height: 12),
+            ] else if (value == null)
+              const LateSpinner(label: 'Loading'),
+            if (value != null) widget.builder(context, value, _load),
+          ],
+        ));
   }
 }

@@ -68,6 +68,7 @@ class _SellPageState extends State<SellPage> {
     }
     return MarketScaffold(
       route: '/sell',
+      view: content.runtimeType,
       slivers: [PageSliver.box(bottom: 40, child: content)],
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shoe_app/components/motion.dart';
 
 const appName = 'Mezens';
 
@@ -69,6 +70,7 @@ ThemeData buildTheme() {
       fontFamily: 'Figtree', fontWeight: FontWeight.w600, fontSize: 15);
   return base.copyWith(
     textTheme: text,
+    pageTransitionsTheme: pageTransitions,
     scaffoldBackgroundColor: AppColors.ground,
     dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
     filledButtonTheme: FilledButtonThemeData(

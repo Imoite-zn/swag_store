@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shoe_app/components/async_button.dart';
+import 'package:shoe_app/components/motion.dart';
 import 'package:shoe_app/components/problem_text.dart';
 import 'package:shoe_app/models/business.dart';
 import 'package:shoe_app/models/marketplace.dart';
@@ -88,7 +89,10 @@ class _PayFormState extends State<PayForm> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SmoothHeight(
+      child: FadeOnChange(when: _waiting != null, child: _content()));
+
+  Widget _content() {
     final waiting = _waiting;
     if (waiting != null) return _waitingView(waiting);
     if (_method == null) {

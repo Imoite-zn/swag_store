@@ -14,6 +14,7 @@ class AccountPage extends StatelessWidget {
     final market = context.watch<Marketplace>();
     final account = market.account;
     return MarketScaffold(
+      view: account == null,
       slivers: [
         PageSliver.box(
           bottom: 40,

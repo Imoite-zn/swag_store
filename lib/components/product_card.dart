@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shoe_app/components/motion.dart';
 import 'package:shoe_app/components/product_art.dart';
 import 'package:shoe_app/models/cart.dart';
 import 'package:shoe_app/models/product.dart';
@@ -218,12 +219,17 @@ class Tag extends StatelessWidget {
 
 /// Lazily built grid used wherever a list of products fills the page.
 class ProductSliverGrid extends StatelessWidget {
-  const ProductSliverGrid({super.key, required this.products});
+  const ProductSliverGrid({super.key, required this.products, this.filter});
 
   final List<Product> products;
 
+  /// How the products were chosen. They fade when this changes.
+  final Object? filter;
+
   @override
-  Widget build(BuildContext context) => SliverGrid.builder(
+  Widget build(BuildContext context) => FadeOnChange.sliver(
+      when: filter,
+      child: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 240,
           mainAxisExtent: productCardHeight(context),
@@ -232,7 +238,7 @@ class ProductSliverGrid extends StatelessWidget {
         ),
         itemCount: products.length,
         itemBuilder: (context, i) => ProductCard(product: products[i]),
-      );
+      ));
 }
 
 class ProductRow extends StatelessWidget {
